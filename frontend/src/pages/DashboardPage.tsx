@@ -10,6 +10,7 @@ import {
 } from '@/lib/filter-repos'
 import { applyTheme, getInitialTheme, type ThemeMode } from '@/lib/theme'
 import {
+  defaultPanelForTab,
   parseUrlState,
   writeUrlState,
   type WorkbenchUrlState,
@@ -20,10 +21,29 @@ import { AppHeader } from '@/components/AppHeader'
 import { FilterSidebar } from '@/components/FilterSidebar'
 import { WorkspaceToolbar } from '@/components/WorkspaceToolbar'
 import { MasonryBoard } from '@/components/MasonryBoard'
-import { DetailsModal } from '@/components/DetailsModal'
+import { CompactSplitView } from '@/components/CompactSplitView'
+import { RepoDetailDrawer } from '@/components/RepoDetailDrawer'
 import { ManageTagsDialog } from '@/components/ManageTagsDialog'
 import { TrackRepoDialog } from '@/components/TrackRepoDialog'
 import { ConfirmDialog, type ConfirmDialogState } from '@/components/ConfirmDialog'
+
+function useIsWideSplit(): boolean {
+  const [matches, setMatches] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+    return window.matchMedia('(min-width: 860px)').matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 860px)')
+    const onChange = (e: MediaQueryListEvent) => setMatches(e.matches)
+    setMatches(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  return matches
+}
 
 export function DashboardPage() {
   const data = useWorkbenchData()
@@ -37,6 +57,8 @@ export function DashboardPage() {
   const [isBulkTagging, setIsBulkTagging] = useState(false)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const isWideSplit = useIsWideSplit()
+  const isDockedSplit = urlState.view === 'compact' && isWideSplit
 
   const updateUrl = useCallback(
     (updater: (prev: WorkbenchUrlState) => WorkbenchUrlState, historyMode: 'replace' | 'push' = 'replace') => {
@@ -55,27 +77,6 @@ export function DashboardPage() {
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
-
-  // Keyboard shortcuts: "/" or Cmd/Ctrl+K focuses search; Esc closes mobile filter sheet.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-        return
-      }
-      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-        return
-      }
-      if (e.key === 'Escape' && mobileFiltersOpen) {
-        setMobileFiltersOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [mobileFiltersOpen])
 
   const starCards = useMemo(
     () => data.repositories.map((repo) => starRepoToCard(repo, data.evaluations[repo.id] ?? null)),
@@ -145,6 +146,68 @@ export function DashboardPage() {
     ) ?? null
   }, [urlState.repo, activeScopeCards, starCards, trackedCards])
 
+  // In desktop Compact (Astral 3-column) mode, always dock the active filtered item in the right pane.
+  const dockedItem = useMemo(() => {
+    if (!isDockedSplit) return null
+    if (openedItem && filteredCards.some((c) => c.key === openedItem.key)) return openedItem
+    return filteredCards[0] ?? null
+  }, [isDockedSplit, openedItem, filteredCards])
+
+  const drawerItem = isDockedSplit ? null : openedItem
+
+  const drawerIndex = useMemo(
+    () => (drawerItem ? filteredCards.findIndex((c) => c.key === drawerItem.key) : -1),
+    [filteredCards, drawerItem],
+  )
+
+  const dockedIndex = useMemo(
+    () => (dockedItem ? filteredCards.findIndex((c) => c.key === dockedItem.key) : -1),
+    [filteredCards, dockedItem],
+  )
+
+  // Keyboard shortcuts: "/" or Cmd/Ctrl+K focuses search; Esc closes mobile filters;
+  // ArrowUp/ArrowDown or j/k steps through repositories in Astral docked split view.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tagName = document.activeElement?.tagName
+      const isEditing = tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        return
+      }
+      if (e.key === '/' && !isEditing) {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        return
+      }
+      if (e.key === 'Escape' && mobileFiltersOpen) {
+        setMobileFiltersOpen(false)
+        return
+      }
+      if (
+        isDockedSplit &&
+        !isEditing &&
+        !manageTagsOpen &&
+        !trackDialogOpen &&
+        !confirmState &&
+        filteredCards.length > 0
+      ) {
+        if (e.key === 'ArrowDown' || e.key === 'j') {
+          e.preventDefault()
+          const nextIdx = Math.min(filteredCards.length - 1, Math.max(0, dockedIndex + 1))
+          updateUrl((prev) => ({ ...prev, repo: filteredCards[nextIdx].key }), 'replace')
+        } else if (e.key === 'ArrowUp' || e.key === 'k') {
+          e.preventDefault()
+          const prevIdx = Math.max(0, dockedIndex <= 0 ? 0 : dockedIndex - 1)
+          updateUrl((prev) => ({ ...prev, repo: filteredCards[prevIdx].key }), 'replace')
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileFiltersOpen, isDockedSplit, manageTagsOpen, trackDialogOpen, confirmState, filteredCards, dockedIndex, updateUrl])
+
   const readyCount = useMemo(
     () => followedStarCards.filter((c) => effectiveStatus(c) === 'upgrade_available').length +
       trackedCards.filter((c) => effectiveStatus(c) === 'upgrade_available').length,
@@ -190,8 +253,29 @@ export function DashboardPage() {
         tab: nextTab,
         quick: prev.quick.filter((q) => (nextTab === 'tracking' ? ['ready', 'cooldown', 'risk', 'untagged'].includes(q) : true)),
         repo: null,
+        panel: defaultPanelForTab(nextTab),
       }),
       'push',
+    )
+  }
+
+  function handleViewChange(nextView: ViewMode) {
+    updateUrl((prev) => ({
+      ...prev,
+      view: nextView,
+      // Leaving Compact returns to the unobstructed full-width Masonry board.
+      repo: nextView === 'cards' ? null : prev.repo,
+    }))
+  }
+
+  function handleOpenDetails(item: WorkbenchCardItem, preferredTab?: ModalTab) {
+    updateUrl(
+      (prev) => ({
+        ...prev,
+        repo: item.key,
+        panel: preferredTab ?? (isDockedSplit || prev.repo ? prev.panel : defaultPanelForTab(prev.tab)),
+      }),
+      isDockedSplit ? 'replace' : 'push',
     )
   }
 
@@ -300,6 +384,27 @@ export function DashboardPage() {
     })
   }
 
+  const emptyTitle =
+    activeScopeCards.length === 0
+      ? urlState.tab === 'tracking'
+        ? 'No repositories tracked yet. Add an owner/repo or sync via POST /api/tracking/repos/sync.'
+        : 'No starred repositories cached yet. Press Sync to import your GitHub stars.'
+      : 'No repositories match the current filters.'
+
+  const emptyActionLabel =
+    activeScopeCards.length === 0
+      ? urlState.tab === 'tracking'
+        ? 'Track repository'
+        : 'Sync GitHub stars'
+      : 'Clear filters'
+
+  const onEmptyAction =
+    activeScopeCards.length === 0
+      ? urlState.tab === 'tracking'
+        ? () => setTrackDialogOpen(true)
+        : () => { void data.startSync() }
+      : clearAllFilters
+
   return (
     <div className="app-shell">
       <AppHeader
@@ -369,7 +474,7 @@ export function DashboardPage() {
             sort={urlState.sort}
             onSortChange={(sort: SortKey) => updateUrl((prev) => ({ ...prev, sort }))}
             view={urlState.view}
-            onViewChange={(view: ViewMode) => updateUrl((prev) => ({ ...prev, view }))}
+            onViewChange={handleViewChange}
             quickFilters={urlState.quick}
             onToggleQuickFilter={handleToggleQuick}
             selectedTags={urlState.tags}
@@ -386,47 +491,67 @@ export function DashboardPage() {
             onOpenMobileFilters={() => setMobileFiltersOpen(true)}
           />
 
-          <MasonryBoard
-            items={filteredCards}
-            totalInScope={activeScopeCards.length}
-            view={urlState.view}
-            loading={data.isLoading}
-            emptyTitle={
-              activeScopeCards.length === 0
-                ? urlState.tab === 'tracking'
-                  ? 'No repositories tracked yet. Add an owner/repo or sync via POST /api/tracking/repos/sync.'
-                  : 'No starred repositories cached yet. Press Sync to import your GitHub stars.'
-                : 'No repositories match the current filters.'
-            }
-            emptyActionLabel={
-              activeScopeCards.length === 0
-                ? urlState.tab === 'tracking'
-                  ? 'Track repository'
-                  : 'Sync GitHub stars'
-                : 'Clear filters'
-            }
-            onEmptyAction={
-              activeScopeCards.length === 0
-                ? urlState.tab === 'tracking'
-                  ? () => setTrackDialogOpen(true)
-                  : () => { void data.startSync() }
-                : clearAllFilters
-            }
-            selectedTags={urlState.tags}
-            tagSuggestions={tagSuggestions}
-            onToggleFilterTag={handleToggleTag}
-            onAddTag={data.addTag}
-            onRemoveTag={data.removeTag}
-            onOpenDetails={(item) => updateUrl((prev) => ({ ...prev, repo: item.key, panel: 'releases' }), 'push')}
-          />
+          {urlState.view === 'compact' ? (
+            <CompactSplitView
+              items={filteredCards}
+              totalInScope={activeScopeCards.length}
+              loading={data.isLoading}
+              isDockedSplit={isDockedSplit}
+              selectedItem={isDockedSplit ? dockedItem : drawerItem}
+              activeTab={urlState.panel}
+              emptyTitle={emptyTitle}
+              emptyActionLabel={emptyActionLabel}
+              onEmptyAction={onEmptyAction}
+              tagSuggestions={tagSuggestions}
+              onSelectItem={(item) => handleOpenDetails(item)}
+              onTabChange={(panel: ModalTab) => updateUrl((prev) => ({ ...prev, panel }), 'replace')}
+              onToggleFilterTag={handleToggleTag}
+              onAddTag={data.addTag}
+              onRemoveTag={data.removeTag}
+              onSaveNotes={data.saveNotes}
+              onUpdateStarVersion={data.updateStarVersion}
+              onUpdateTrackedMeta={data.updateTrackedMeta}
+              onRequestDeleteTracked={requestDeleteTracked}
+              onEvaluationUpdated={data.updateEvaluation}
+            />
+          ) : (
+            <MasonryBoard
+              items={filteredCards}
+              totalInScope={activeScopeCards.length}
+              selectedKey={drawerItem?.key ?? null}
+              loading={data.isLoading}
+              emptyTitle={emptyTitle}
+              emptyActionLabel={emptyActionLabel}
+              onEmptyAction={onEmptyAction}
+              selectedTags={urlState.tags}
+              tagSuggestions={tagSuggestions}
+              onToggleFilterTag={handleToggleTag}
+              onAddTag={data.addTag}
+              onRemoveTag={data.removeTag}
+              onOpenDetails={handleOpenDetails}
+            />
+          )}
         </main>
       </div>
 
-      <DetailsModal
-        item={openedItem}
+      <RepoDetailDrawer
+        item={drawerItem}
         activeTab={urlState.panel}
+        tagSuggestions={tagSuggestions}
+        positionLabel={drawerIndex >= 0 ? `${drawerIndex + 1} / ${filteredCards.length}` : undefined}
+        hasPrev={drawerIndex > 0}
+        hasNext={drawerIndex >= 0 && drawerIndex < filteredCards.length - 1}
+        onSelectPrev={
+          drawerIndex > 0 ? () => updateUrl((prev) => ({ ...prev, repo: filteredCards[drawerIndex - 1].key }), 'replace') : undefined
+        }
+        onSelectNext={
+          drawerIndex >= 0 && drawerIndex < filteredCards.length - 1
+            ? () => updateUrl((prev) => ({ ...prev, repo: filteredCards[drawerIndex + 1].key }), 'replace')
+            : undefined
+        }
         onTabChange={(panel: ModalTab) => updateUrl((prev) => ({ ...prev, panel }), 'replace')}
-        onClose={() => updateUrl((prev) => ({ ...prev, repo: null }), 'replace')}
+        onClose={() => updateUrl((prev) => ({ ...prev, repo: null, panel: defaultPanelForTab(prev.tab) }), 'replace')}
+        onToggleFilterTag={handleToggleTag}
         onAddTag={data.addTag}
         onRemoveTag={data.removeTag}
         onSaveNotes={data.saveNotes}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseUrlState, serializeUrlState, type WorkbenchUrlState } from '@/lib/url-state'
 
 describe('URL query state serialization', () => {
-  it('round-trips non-default workspace, filters, sort, view, and modal state', () => {
+  it('round-trips non-default workspace, filters, sort, view, and detail pane state', () => {
     const state: WorkbenchUrlState = {
       tab: 'tracking',
       q: 'traefik',
@@ -23,6 +23,26 @@ describe('URL query state serialization', () => {
     expect(parsed.tab).toBe('stars')
     expect(parsed.quick).toEqual(['ready'])
     expect(parsed.sort).toBe('starredAt-desc')
-    expect(parsed.panel).toBe('releases')
+    expect(parsed.panel).toBe('readme')
+  })
+
+  it('defaults panel to releases on tracking tab and preserves non-default panel in compact split view', () => {
+    const tracking = parseUrlState('?tab=tracking')
+    expect(tracking.panel).toBe('releases')
+
+    const compactReleases: WorkbenchUrlState = {
+      tab: 'stars',
+      q: '',
+      quick: [],
+      tags: [],
+      expr: [],
+      sort: 'starredAt-desc',
+      view: 'compact',
+      repo: null,
+      panel: 'releases',
+    }
+    const qs = serializeUrlState(compactReleases)
+    expect(qs).toBe('?view=compact&panel=releases')
+    expect(parseUrlState(qs)).toEqual(compactReleases)
   })
 })

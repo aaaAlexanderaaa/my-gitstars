@@ -203,7 +203,7 @@ export function WorkspaceToolbar({
           <span className="denom">
             <strong>{visibleTotal}</strong> of <strong>{scopeTotal}</strong> {scopeWord}
           </span>
-          <div className="segmented" role="group" aria-label="View mode">
+          <div className="segmented neutral" role="group" aria-label="View mode">
             <button
               type="button"
               className="seg-btn xs"

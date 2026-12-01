@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { compactNumber, type WorkbenchCardItem } from '@/lib/types'
 import { effectiveStatus } from '@/lib/filter-repos'
+import { languageDotColor } from '@/lib/language-colors'
+import { compactNumber, type ModalTab, type WorkbenchCardItem } from '@/lib/types'
 
 interface RepoCardProps {
   item: WorkbenchCardItem
+  isSelected?: boolean
   selectedTagsLower: Set<string>
   tagSuggestions: string[]
   descExpanded: boolean
@@ -15,7 +17,7 @@ interface RepoCardProps {
   onToggleFilterTag: (tag: string) => void
   onAddTag: (item: WorkbenchCardItem, tag: string) => Promise<void>
   onRemoveTag: (item: WorkbenchCardItem, tag: string) => Promise<void>
-  onOpenDetails: (item: WorkbenchCardItem) => void
+  onOpenDetails: (item: WorkbenchCardItem, preferredTab?: ModalTab) => void
   measureRef?: (el: HTMLElement | null) => void
 }
 
@@ -61,6 +63,7 @@ function versionPillInfo(item: WorkbenchCardItem): { cls: string; text: string }
 
 export function RepoCard({
   item,
+  isSelected = false,
   selectedTagsLower,
   tagSuggestions,
   descExpanded,
@@ -138,8 +141,12 @@ export function RepoCard({
   }
 
   return (
-    <article ref={measureRef} className="repo-card" data-repo-card={item.key}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <article
+      ref={measureRef}
+      className={`repo-card ${isSelected ? 'is-selected' : ''}`}
+      data-repo-card={item.key}
+    >
+      <div className="card-body">
         <div className="card-top">
           <div className="card-title-wrap">
             <a
@@ -158,10 +165,15 @@ export function RepoCard({
         {hasMetaBadges && (
           <div className="card-meta-badges">
             {statusPill && (
-              <span className={`status-pill ${statusPill.cls}`} title={item.fetchError || undefined}>
+              <button
+                type="button"
+                className={`status-pill clickable ${statusPill.cls}`}
+                title={item.fetchError || 'Open Releases & Cooldown'}
+                onClick={() => onOpenDetails(item, 'releases')}
+              >
                 <span className={`dot ${statusPill.dot}`} />
                 {statusPill.label}
-              </span>
+              </button>
             )}
             {item.source && <span className="source-pill">{item.source}</span>}
             {item.archived && <span className="source-pill">archived</span>}
@@ -317,13 +329,23 @@ export function RepoCard({
             <span className="metric" title="Forks">⑂ {compactNumber(item.forksCount)}</span>
           )}
           {verPill && (
-            <span className={`ver-pill ${verPill.cls}`} title={verPill.text}>
+            <button
+              type="button"
+              className={`ver-pill clickable ${verPill.cls}`}
+              title={`Open releases: ${verPill.text}`}
+              onClick={() => onOpenDetails(item, 'releases')}
+            >
               {verPill.text}
-            </span>
+            </button>
           )}
         </div>
         <div className="footer-right">
-          {item.language && <span className="lang-pill">{item.language}</span>}
+          {item.language && (
+            <span className="lang-pill">
+              <span className="lang-dot" style={{ backgroundColor: languageDotColor(item.language) }} />
+              {item.language}
+            </span>
+          )}
           <button type="button" className="details-btn" onClick={() => onOpenDetails(item)}>
             Details
           </button>

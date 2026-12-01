@@ -37,6 +37,10 @@ const VALID_SORTS = new Set<SortKey>([
 
 const VALID_PANELS = new Set<ModalTab>(['releases', 'readme', 'notes'])
 
+export function defaultPanelForTab(tab: WorkspaceTab): ModalTab {
+  return tab === 'tracking' ? 'releases' : 'readme'
+}
+
 export const DEFAULT_URL_STATE: WorkbenchUrlState = {
   tab: 'stars',
   q: '',
@@ -46,7 +50,7 @@ export const DEFAULT_URL_STATE: WorkbenchUrlState = {
   sort: 'starredAt-desc',
   view: 'cards',
   repo: null,
-  panel: 'releases',
+  panel: 'readme',
 }
 
 export function parseUrlState(search: string): WorkbenchUrlState {
@@ -67,13 +71,14 @@ export function parseUrlState(search: string): WorkbenchUrlState {
   const view: ViewMode = params.get('view') === 'compact' ? 'compact' : 'cards'
   const repo = params.get('repo')?.trim() || null
   const rawPanel = params.get('panel') as ModalTab | null
-  const panel: ModalTab = rawPanel && VALID_PANELS.has(rawPanel) ? rawPanel : 'releases'
+  const panel: ModalTab = rawPanel && VALID_PANELS.has(rawPanel) ? rawPanel : defaultPanelForTab(tab)
 
   return { tab, q, quick, tags, expr, sort, view, repo, panel }
 }
 
 export function serializeUrlState(state: WorkbenchUrlState): string {
   const params = new URLSearchParams()
+  const defaultPanel = defaultPanelForTab(state.tab)
   if (state.tab !== 'stars') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
   if (state.quick.length > 0) params.set('quick', state.quick.join(','))
@@ -85,7 +90,9 @@ export function serializeUrlState(state: WorkbenchUrlState): string {
   if (state.view !== 'cards') params.set('view', state.view)
   if (state.repo) {
     params.set('repo', state.repo)
-    if (state.panel !== 'releases') params.set('panel', state.panel)
+    if (state.panel !== defaultPanel) params.set('panel', state.panel)
+  } else if (state.view === 'compact' && state.panel !== defaultPanel) {
+    params.set('panel', state.panel)
   }
   const query = params.toString()
   return query ? `?${query}` : ''

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Search, X } from 'lucide-react'
 import { validateFilterExpression } from '@/lib/filter-expression'
+import { languageDotColor } from '@/lib/language-colors'
 import type { FacetBuckets } from '@/lib/filter-repos'
 
 interface FilterSidebarProps {
@@ -111,7 +112,16 @@ export function FilterSidebar({
                   aria-pressed={active}
                   onClick={() => onToggleTag(name)}
                 >
-                  <span className="facet-name">{name}</span>
+                  <span className="facet-name">
+                    {key === 'lang' && (
+                      <span
+                        className="lang-dot"
+                        style={{ backgroundColor: languageDotColor(name) }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    {name}
+                  </span>
                   <span className="facet-count">{count}</span>
                 </button>
               )

@@ -1,53 +1,70 @@
 @import "tailwindcss";
 
 /* =========================================================================
-   Layer 1: Design Tokens (Radix UI Colors v3 + Apple Blue, WCAG 2.2 AA)
+   Layer 1: Design Tokens (Official Radix UI Colors v3 + Apple Blue)
+   4-plane tonal ladder with verified WCAG 2.2 AA/AAA contrast in Light & Dark.
    ========================================================================= */
 :root {
-  --bg-canvas: #F0F3F7;
+  /* Architectural surface ladder: Canvas (slate-5) -> Sidebar (slate-3) -> Surface (#FFF) */
+  --bg-canvas: #E0E1E6;          /* Radix slate-5: grounded backdrop lifting pure-white cards */
   --bg-canvas-glow:
-    radial-gradient(64% 48% at 0% 0%, color-mix(in oklab, #0071E3 4%, transparent), transparent 65%),
-    radial-gradient(52% 44% at 100% 0%, color-mix(in oklab, #6E56CF 3%, transparent), transparent 65%);
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F9F9FB;
-  --bg-hover: #F2F3F7;
-  --bg-frost: rgba(255, 255, 255, 0.88);
+    radial-gradient(64% 48% at 0% 0%, color-mix(in oklab, #0071E3 6%, transparent), transparent 65%),
+    radial-gradient(52% 44% at 100% 0%, color-mix(in oklab, #3E63DD 4%, transparent), transparent 65%);
+  --bg-sidebar: #F0F0F3;         /* Radix slate-3: calm structural navigation plane */
+  --bg-list: #F9F9FB;            /* Radix slate-2: master list column plane */
+  --bg-surface: #FFFFFF;         /* Pure reading & card surface */
+  --bg-subtle: #F0F0F3;          /* Radix slate-3: recessed card footers, tiles, code blocks */
+  --bg-hover: #E8E8EC;           /* Radix slate-4: immediate interactive hover feedback */
+  --bg-selected: #E6F4FE;        /* Radix blue-3: unmistakable active row/card tint */
+  --bg-frost: rgba(249, 249, 251, 0.92); /* Radix slate-2 frosted toolbar */
 
-  --ink-primary: #1C2024;
-  --ink-secondary: #525866;
-  --ink-muted: #60646C;
+  /* Typography ink hierarchy */
+  --ink-primary: #1C2024;        /* Radix slate-12 (16.39:1 on surface, 14.41:1 on sidebar) */
+  --ink-secondary: color-mix(in oklab, #1C2024 78%, #60646C); /* High-legibility prose (~11:1) */
+  --ink-muted: #60646C;          /* Radix slate-11 (5.94:1 on surface, 5.22:1 on sidebar) */
   --ink-on-accent: #FFFFFF;
 
-  --hairline: #D9D9E0;
-  --hairline-soft: #E8E8EC;
-  --control-border: #80838D; /* Radix slate-10: 3.79:1 on surface, 3.40:1 on canvas */
+  /* Crisp structural borders */
+  --hairline: #CDCED6;           /* Radix slate-7: clear card & section boundaries */
+  --hairline-soft: #E0E1E6;      /* Radix slate-5: crisp internal row/footer dividers */
+  --border-strong: #B9BBC6;      /* Radix slate-8: pane splits & header/toolbar anchors */
+  --control-border: #80838D;     /* Radix slate-10 (3.78:1 on surface, 3.33:1 on sidebar) */
 
-  --accent: #0066CC;
-  --accent-fill: #0071E3;
-  --accent-fill-hover: #0062C8;
-  --accent-soft: #EEF5FC;
-  --accent-border: #B8D4F4;
+  /* Primary interactive accent (Apple Blue + Radix blue scale) */
+  --accent: #0066CC;             /* 5.57:1 on surface, 4.89:1 on sidebar */
+  --accent-fill: #0071E3;        /* 4.70:1 with #FFFFFF */
+  --accent-fill-hover: #005BB8;
+  --accent-soft: #D5EFFF;        /* Radix blue-4: saturated, crisp custom tag fill */
+  --accent-ink: #113264;         /* Radix blue-12: 10.59:1 AAA on blue-4, 11.26:1 on blue-3 */
+  --accent-border: #8EC8F6;      /* Radix blue-7 */
 
-  --status-ready: #2A7E3B;
-  --status-ready-bg: #F5FBF5;
-  --status-ready-border: #B4DFB9;
+  /* Semantic release-readiness palette (Radix v3 step-4 fills + step-8 borders + step-12 ink) */
+  --status-ready: #2A7E3B;       /* Radix grass-11 (5.07:1 on surface) */
+  --status-ready-ink: #193B2D;   /* Radix grass-12 (10.57:1 AAA on grass-4) */
+  --status-ready-dot: #46A758;   /* Radix grass-9 */
+  --status-ready-bg: #DDF3E4;    /* Radix grass-4 */
+  --status-ready-border: #65BA74;/* Radix grass-8 */
 
-  --status-cooldown-dot: #AB6400;
-  --status-cooldown-ink: #945600;
-  --status-cooldown-bg: #FEFBF3;
-  --status-cooldown-border: #E8C77B;
+  --status-cooldown-dot: #AB6400;/* Radix amber-11 (4.61:1 on surface) */
+  --status-cooldown-ink: #4F3422;/* Radix amber-12 (10.47:1 AAA on amber-3) */
+  --status-cooldown-bg: #FFF7C2; /* Radix amber-3 */
+  --status-cooldown-border: #E2A336; /* Radix amber-8 */
 
-  --status-risk: #CE2C31;
-  --status-risk-bg: #FFF7F7;
-  --status-risk-border: #F3B0B2;
+  --status-risk: #CE2C31;        /* Radix red-11 (5.21:1 on surface) */
+  --status-risk-ink: #641723;    /* Radix red-12 (9.72:1 AAA on red-4) */
+  --status-risk-dot: #E5484D;    /* Radix red-9 */
+  --status-risk-bg: #FFDBDC;     /* Radix red-4 */
+  --status-risk-border: #EB8E90; /* Radix red-8 */
 
   --radius-card: 12px;
   --radius-modal: 14px;
   --radius-pill: 9999px;
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.045), 0 0 0 1px rgba(15, 23, 42, 0.025);
-  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.075), 0 0 0 1px rgba(0, 113, 227, 0.14);
-  --shadow-modal: 0 24px 56px rgba(15, 23, 42, 0.22);
+  --shadow-header: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-card-hover: 0 8px 20px rgba(15, 23, 42, 0.13), 0 0 0 1px var(--accent-fill);
+  --shadow-modal: 0 24px 56px rgba(15, 23, 42, 0.24);
+  --shadow-drawer: -14px 0 40px rgba(15, 23, 42, 0.18), -1px 0 0 rgba(15, 23, 42, 0.08);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
@@ -57,46 +74,58 @@
 }
 
 html.dark {
-  --bg-canvas: #111113;
+  /* Official Radix Dark v3 slate ladder: slate-1 -> slate-2 -> slate-3 -> slate-4 */
+  --bg-canvas: #111113;          /* Radix slateDark-1 */
   --bg-canvas-glow:
-    radial-gradient(64% 48% at 0% 0%, color-mix(in oklab, #2997FF 7%, transparent), transparent 65%),
-    radial-gradient(52% 44% at 100% 0%, color-mix(in oklab, #8E4EC6 5%, transparent), transparent 65%);
-  --bg-surface: #18191B;
-  --bg-subtle: #212225;
-  --bg-hover: #27282D;
-  --bg-frost: rgba(24, 25, 27, 0.88);
+    radial-gradient(64% 48% at 0% 0%, color-mix(in oklab, #0090FF 9%, transparent), transparent 65%),
+    radial-gradient(52% 44% at 100% 0%, color-mix(in oklab, #6E56CF 7%, transparent), transparent 65%);
+  --bg-sidebar: #18191B;         /* Radix slateDark-2 */
+  --bg-list: #18191B;            /* Radix slateDark-2 */
+  --bg-surface: #212225;         /* Radix slateDark-3 */
+  --bg-subtle: #272A2D;          /* Radix slateDark-4 */
+  --bg-hover: #2E3135;           /* Radix slateDark-5 */
+  --bg-selected: #0D2847;        /* Radix blueDark-4 */
+  --bg-frost: rgba(24, 25, 27, 0.92);
 
-  --ink-primary: #EDEEF0;
-  --ink-secondary: #B8BCC2;
-  --ink-muted: #9BA0A8;
+  --ink-primary: #EDEEF0;        /* Radix slateDark-12 (13.70:1 on slate-3) */
+  --ink-secondary: color-mix(in oklab, #EDEEF0 78%, #B0B4BA);
+  --ink-muted: #B0B4BA;          /* Radix slateDark-11 (7.64:1 on slate-3) */
   --ink-on-accent: #FFFFFF;
 
-  --hairline: #2E3138;
-  --hairline-soft: #25272C;
-  --control-border: #696E77;
+  --hairline: #43484E;           /* Radix slateDark-7 */
+  --hairline-soft: #2E3135;      /* Radix slateDark-5 */
+  --border-strong: #5A6169;      /* Radix slateDark-8 */
+  --control-border: #777B84;     /* Radix slateDark-10 (3.75:1 on slate-3) */
 
-  --accent: #58A6FF;
-  --accent-fill: #0071E3;
-  --accent-fill-hover: #147CE5;
-  --accent-soft: #13253A;
-  --accent-border: #1F4A78;
+  --accent: #70B8FF;             /* Radix blueDark-11 (7.57:1 on slate-3) */
+  --accent-fill: #0071E3;        /* 4.70:1 with #FFFFFF */
+  --accent-fill-hover: #1A84EE;
+  --accent-soft: #0D2847;        /* Radix blueDark-4 */
+  --accent-ink: #70B8FF;         /* Radix blueDark-11 (7.08:1 on blueDark-4) */
+  --accent-border: #205D9E;      /* Radix blueDark-7 */
 
-  --status-ready: #46A758;
-  --status-ready-bg: #122618;
-  --status-ready-border: #245030;
+  --status-ready: #71D083;       /* Radix grassDark-11 */
+  --status-ready-ink: #71D083;
+  --status-ready-dot: #46A758;
+  --status-ready-bg: #164428;    /* Radix grassDark-4 (5.84:1) */
+  --status-ready-border: #2F7C4D;/* Radix grassDark-8 */
 
-  --status-cooldown-dot: #F0A326;
-  --status-cooldown-ink: #F2B544;
-  --status-cooldown-bg: #291F0D;
-  --status-cooldown-border: #5E4315;
+  --status-cooldown-dot: #FFCA16;
+  --status-cooldown-ink: #FFCA16;/* Radix amberDark-11 (9.13:1 on amberDark-4) */
+  --status-cooldown-bg: #3F2700; /* Radix amberDark-4 */
+  --status-cooldown-border: #8F6424;
 
-  --status-risk: #FF6B6E;
-  --status-risk-bg: #2E1416;
-  --status-risk-border: #69252B;
+  --status-risk: #FF9592;        /* Radix redDark-11 */
+  --status-risk-ink: #FF9592;
+  --status-risk-dot: #E5484D;
+  --status-risk-bg: #481A20;     /* Radix redDark-4 (6.90:1) */
+  --status-risk-border: #B54548;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(88, 166, 255, 0.25);
-  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.65);
+  --shadow-header: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --shadow-card-hover: 0 10px 26px rgba(0, 0, 0, 0.58), 0 0 0 1px var(--accent);
+  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.72);
+  --shadow-drawer: -16px 0 44px rgba(0, 0, 0, 0.62), -1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 *, *::before, *::after { box-sizing: border-box; }

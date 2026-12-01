@@ -38,8 +38,10 @@ frontend/
       FilterSidebar.tsx          256px faceted sidebar, boolean queries, 100+ tag search
       WorkspaceToolbar.tsx       sticky frosted search, sort, bulk tagging, quick filters
       MasonryBoard.tsx           shortest-column Masonry waterfall + client-side windowing
-      RepoCard.tsx               full-width descriptions, outlier clamps, inline tags, 34px footer
-      DetailsModal.tsx           centered Radix Dialog (Releases & Cooldown / README / Notes)
+      CompactSplitView.tsx       Astral-style 3-column master-detail list + docked reader
+      RepoCard.tsx               full-width descriptions, outlier clamps, inline tags, footer
+      RepoDetailPane.tsx         shared README / Releases & Cooldown / Notes detail reader
+      RepoDetailDrawer.tsx       right-side Radix fan-out drawer for Cards & narrow viewports
       ReleasesCooldownTab.tsx    3-tile Running / Safe (>=7d) / Latest view + changelog copy
       ManageTagsDialog.tsx       searchable Radix Dialog for tag rename/merge and deletion
       TrackRepoDialog.tsx        register non-starred owner/repo for release tracking
@@ -50,6 +52,7 @@ frontend/
       types.ts                   shared Stars & Release Tracking interfaces
       filter-expression.ts       recursive-descent boolean tag expression parser
       filter-repos.ts            unified filtering, sorting, and facet counting
+      language-colors.ts         GitHub Linguist dot colors for rapid language scanning
       masonry.ts                 shortest-column waterfall packer (O(1) column drift)
       url-state.ts               bi-directional URL query serializer
       theme.ts                   persistent light/dark switcher

@@ -4,8 +4,7 @@ import {
   estimateCardHeight,
   packMasonryColumns,
 } from '@/lib/masonry'
-import { compactNumber, type ViewMode, type WorkbenchCardItem } from '@/lib/types'
-import { effectiveStatus } from '@/lib/filter-repos'
+import type { ModalTab, WorkbenchCardItem } from '@/lib/types'
 import { RepoCard } from './RepoCard'
 
 const CLIENT_WINDOW_STEP = 60
@@ -13,7 +12,7 @@ const CLIENT_WINDOW_STEP = 60
 interface MasonryBoardProps {
   items: WorkbenchCardItem[]
   totalInScope: number
-  view: ViewMode
+  selectedKey?: string | null
   loading: boolean
   emptyTitle: string
   emptyActionLabel?: string
@@ -23,13 +22,13 @@ interface MasonryBoardProps {
   onToggleFilterTag: (tag: string) => void
   onAddTag: (item: WorkbenchCardItem, tag: string) => Promise<void>
   onRemoveTag: (item: WorkbenchCardItem, tag: string) => Promise<void>
-  onOpenDetails: (item: WorkbenchCardItem) => void
+  onOpenDetails: (item: WorkbenchCardItem, preferredTab?: ModalTab) => void
 }
 
 export function MasonryBoard({
   items,
   totalInScope,
-  view,
+  selectedKey = null,
   loading,
   emptyTitle,
   emptyActionLabel,
@@ -132,7 +131,7 @@ export function MasonryBoard({
 
   // Record actual rendered card heights so subsequent scroll appends balance against real DOM heights.
   useLayoutEffect(() => {
-    if (view !== 'cards' || colCount <= 1) return
+    if (colCount <= 1) return
     for (const item of windowedItems) {
       const node = cardNodesRef.current.get(item.key)
       if (!node) continue
@@ -141,7 +140,7 @@ export function MasonryBoard({
         measuredHeightsRef.current.set(item.key, h)
       }
     }
-  }, [windowedItems, view, colCount, expandedDescs, expandedTags, expandedTopics])
+  }, [windowedItems, colCount, expandedDescs, expandedTags, expandedTopics])
 
   const toggleSet = useCallback(
     (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (key: string) => {
@@ -194,107 +193,35 @@ export function MasonryBoard({
 
   return (
     <div className="grid-scroll" ref={scrollRef}>
-      {view === 'compact' ? (
-        <div className="compact-table">
-          {windowedItems.map((item) => {
-            const st = effectiveStatus(item)
-            return (
-              <div key={item.key} className="compact-row">
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <a
-                      className="card-title"
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span className="card-owner">{item.owner}/</span>
-                      {item.name}
-                    </a>
-                    {item.source && <span className="source-pill">{item.source}</span>}
-                  </div>
-                  {item.description && (
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: 'var(--ink-secondary)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {item.description}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {item.customTags.slice(0, 3).map((t) => (
-                    <span key={t} className="ctag" style={{ padding: '0 7px' }}>{t}</span>
-                  ))}
-                  {item.customTags.length > 3 && (
-                    <span className="more-pill">+{item.customTags.length - 3}</span>
-                  )}
-                </div>
-
-                <div className="tabular" style={{ textAlign: 'right', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                  {item.stargazersCount !== null ? `★ ${compactNumber(item.stargazersCount)}` : '—'}
-                  <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{item.language || '—'}</div>
-                </div>
-
-                <div style={{ textAlign: 'right' }}>
-                  {st === 'upgrade_available' ? (
-                    <span className="status-pill ready"><span className="dot ready" />Upgrade ready</span>
-                  ) : st === 'cooldown' ? (
-                    <span className="status-pill cooldown"><span className="dot cooldown" />Cooldown</span>
-                  ) : st === 'latest_tag_risk' ? (
-                    <span className="status-pill risk"><span className="dot risk" />Unpinned</span>
-                  ) : item.currentlyUsedVersion ? (
-                    <span className="ver-pill">{item.currentlyUsedVersion}</span>
-                  ) : (
-                    <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>—</span>
-                  )}
-                </div>
-
-                <div style={{ textAlign: 'right' }}>
-                  <button type="button" className="details-btn" onClick={() => onOpenDetails(item)}>
-                    Details
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="masonry-board" data-cols={colCount}>
-          {columns.map((colItems, colIdx) => (
-            <div key={colIdx} className="masonry-col" data-col={colIdx}>
-              {colItems.map((item) => (
-                <RepoCard
-                  key={item.key}
-                  item={item}
-                  selectedTagsLower={selectedTagsLower}
-                  tagSuggestions={tagSuggestions}
-                  descExpanded={expandedDescs.has(item.key)}
-                  tagsExpanded={expandedTags.has(item.key)}
-                  topicsExpanded={expandedTopics.has(item.key)}
-                  onToggleDesc={toggleSet(setExpandedDescs)}
-                  onToggleTagsExp={toggleSet(setExpandedTags)}
-                  onToggleTopicsExp={toggleSet(setExpandedTopics)}
-                  onToggleFilterTag={onToggleFilterTag}
-                  onAddTag={onAddTag}
-                  onRemoveTag={onRemoveTag}
-                  onOpenDetails={onOpenDetails}
-                  measureRef={(el) => {
-                    if (el) cardNodesRef.current.set(item.key, el)
-                    else cardNodesRef.current.delete(item.key)
-                  }}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="masonry-board" data-cols={colCount}>
+        {columns.map((colItems, colIdx) => (
+          <div key={colIdx} className="masonry-col" data-col={colIdx}>
+            {colItems.map((item) => (
+              <RepoCard
+                key={item.key}
+                item={item}
+                isSelected={selectedKey === item.key}
+                selectedTagsLower={selectedTagsLower}
+                tagSuggestions={tagSuggestions}
+                descExpanded={expandedDescs.has(item.key)}
+                tagsExpanded={expandedTags.has(item.key)}
+                topicsExpanded={expandedTopics.has(item.key)}
+                onToggleDesc={toggleSet(setExpandedDescs)}
+                onToggleTagsExp={toggleSet(setExpandedTags)}
+                onToggleTopicsExp={toggleSet(setExpandedTopics)}
+                onToggleFilterTag={onToggleFilterTag}
+                onAddTag={onAddTag}
+                onRemoveTag={onRemoveTag}
+                onOpenDetails={onOpenDetails}
+                measureRef={(el) => {
+                  if (el) cardNodesRef.current.set(item.key, el)
+                  else cardNodesRef.current.delete(item.key)
+                }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
 
       <div ref={sentinelRef} style={{ padding: '20px 0 6px', textAlign: 'center' }}>
         {visibleLimit < items.length && (
