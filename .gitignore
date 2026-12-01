@@ -14,7 +14,8 @@ CLAUDE.md
 .env.production
 
 # Build outputs
-frontend/
+/frontend/build
+/frontend/dist
 /new_frontend/build
 /new_frontend/out
 /new_frontend/.next

@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/* =========================================================================
+   Layer 1: Design Tokens (Radix UI Colors v3 + Apple Blue, WCAG 2.2 AA)
+   ========================================================================= */
+:root {
+  --bg-canvas: #F0F3F7;
+  --bg-canvas-glow:
+    radial-gradient(64% 48% at 0% 0%, color-mix(in oklab, #0071E3 4%, transparent), transparent 65%),
+    radial-gradient(52% 44% at 100% 0%, color-mix(in oklab, #6E56CF 3%, transparent), transparent 65%);
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F9F9FB;
+  --bg-hover: #F2F3F7;
+  --bg-frost: rgba(255, 255, 255, 0.88);
+
+  --ink-primary: #1C2024;
+  --ink-secondary: #525866;
+  --ink-muted: #60646C;
+  --ink-on-accent: #FFFFFF;
+
+  --hairline: #D9D9E0;
+  --hairline-soft: #E8E8EC;
+  --control-border: #80838D; /* Radix slate-10: 3.79:1 on surface, 3.40:1 on canvas */
+
+  --accent: #0066CC;
+  --accent-fill: #0071E3;
+  --accent-fill-hover: #0062C8;
+  --accent-soft: #EEF5FC;
+  --accent-border: #B8D4F4;
+
+  --status-ready: #2A7E3B;
+  --status-ready-bg: #F5FBF5;
+  --status-ready-border: #B4DFB9;
+
+  --status-cooldown-dot: #AB6400;
+  --status-cooldown-ink: #945600;
+  --status-cooldown-bg: #FEFBF3;
+  --status-cooldown-border: #E8C77B;
+
+  --status-risk: #CE2C31;
+  --status-risk-bg: #FFF7F7;
+  --status-risk-border: #F3B0B2;
+
+  --radius-card: 12px;
+  --radius-modal: 14px;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.045), 0 0 0 1px rgba(15, 23, 42, 0.025);
+  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.075), 0 0 0 1px rgba(0, 113, 227, 0.14);
+  --shadow-modal: 0 24px 56px rgba(15, 23, 42, 0.22);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --sidebar-w: 256px;
+}
+
+html.dark {
+  --bg-canvas: #111113;
+  --bg-canvas-glow:
+    radial-gradient(64% 48% at 0% 0%, color-mix(in oklab, #2997FF 7%, transparent), transparent 65%),
+    radial-gradient(52% 44% at 100% 0%, color-mix(in oklab, #8E4EC6 5%, transparent), transparent 65%);
+  --bg-surface: #18191B;
+  --bg-subtle: #212225;
+  --bg-hover: #27282D;
+  --bg-frost: rgba(24, 25, 27, 0.88);
+
+  --ink-primary: #EDEEF0;
+  --ink-secondary: #B8BCC2;
+  --ink-muted: #9BA0A8;
+  --ink-on-accent: #FFFFFF;
+
+  --hairline: #2E3138;
+  --hairline-soft: #25272C;
+  --control-border: #696E77;
+
+  --accent: #58A6FF;
+  --accent-fill: #0071E3;
+  --accent-fill-hover: #147CE5;
+  --accent-soft: #13253A;
+  --accent-border: #1F4A78;
+
+  --status-ready: #46A758;
+  --status-ready-bg: #122618;
+  --status-ready-border: #245030;
+
+  --status-cooldown-dot: #F0A326;
+  --status-cooldown-ink: #F2B544;
+  --status-cooldown-bg: #291F0D;
+  --status-cooldown-border: #5E4315;
+
+  --status-risk: #FF6B6E;
+  --status-risk-bg: #2E1416;
+  --status-risk-border: #69252B;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(88, 166, 255, 0.25);
+  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.65);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 2px;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
