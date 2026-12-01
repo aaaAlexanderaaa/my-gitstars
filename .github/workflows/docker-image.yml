@@ -29,9 +29,16 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Upload built frontend for backend HTTP smoke test
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
+          retention-days: 1
 
   backend:
     name: Backend tests
+    needs: frontend
     runs-on: ubuntu-latest
 
     # The data-layer tests assert on real PostgreSQL behaviour (ON CONFLICT targets,
@@ -95,7 +102,14 @@ jobs:
             echo "::error::database-backed tests were skipped in CI"
             exit 1
           fi
+      - name: Download built frontend for HTTP smoke test
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
       - name: HTTP smoke test
+        env:
+          SMOKE_REQUIRE_FRONTEND: "1"
         run: npm run test:smoke
         working-directory: backend
 

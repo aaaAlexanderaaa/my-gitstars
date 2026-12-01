@@ -12,12 +12,10 @@ const { sequelize } = require('../models');
  * Where the built Vite frontend lives (`frontend/build` both locally and inside Docker).
  */
 function resolveFrontendDir() {
-  const candidates = [
-    process.env.FRONTEND_DIR,
-    path.resolve(__dirname, '../../../frontend/build')
-  ].filter(Boolean);
+  const defaultDir = path.resolve(__dirname, '../../../frontend/build');
+  const candidates = [process.env.FRONTEND_DIR, defaultDir].filter(Boolean);
 
-  return candidates.find(dir => fs.existsSync(path.join(dir, 'index.html'))) || candidates[1];
+  return candidates.find(dir => fs.existsSync(path.join(dir, 'index.html'))) || defaultDir;
 }
 
 const FRONTEND_DIR = resolveFrontendDir();
@@ -60,17 +58,14 @@ function configureRoutes(app) {
       // Hashed asset bundles can be cached hard; HTML must not be.
       if (filePath.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-cache');
-      } else if (
-        filePath.includes(`${path.sep}assets${path.sep}`) ||
-        filePath.includes(`${path.sep}_next${path.sep}static${path.sep}`)
-      ) {
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
     }
   }));
 
-  // Every real page is pre-rendered by `next build`, so anything reaching this point
-  // is genuinely missing and must not be answered with 200 + the landing page.
+  // Every real page is pre-built by Vite (`frontend/build`), so anything reaching this
+  // point is genuinely missing and must not be answered with 200 + the landing page.
   app.get('*', (req, res, next) => {
     if (!fs.existsSync(INDEX_HTML)) {
       return res.status(503).json({

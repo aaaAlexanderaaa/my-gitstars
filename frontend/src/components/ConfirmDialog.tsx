@@ -38,8 +38,11 @@ export function ConfirmDialog({ dialog, busy, onClose }: ConfirmDialogProps) {
               disabled={busy}
               onClick={async () => {
                 if (!dialog) return
-                await dialog.onConfirm()
-                onClose()
+                try {
+                  await dialog.onConfirm()
+                } finally {
+                  onClose()
+                }
               }}
             >
               {busy ? 'Working...' : dialog?.confirmLabel}

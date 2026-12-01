@@ -175,7 +175,8 @@ router.get('/repos/:id/releases', async (req, res) => {
 
     const data = await TrackingSummaryService.getTrackedRepoReleases(id, {
       refresh: isTruthy(req.query.refresh),
-      cooldownDays: cooldown.value
+      cooldownDays: cooldown.value,
+      user: req.user || null
     });
     return res.json(data);
   } catch (error) {

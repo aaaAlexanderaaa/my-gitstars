@@ -51,7 +51,8 @@ export function AppHeader({
   onLogout,
 }: AppHeaderProps) {
   const importRef = useRef<HTMLInputElement>(null)
-  const progressPct = isSyncing ? Math.max(8, Math.min(100, Math.round((syncStatus?.progress ?? 0) * 100))) : 0
+  // Backend `/api/sync/status` already reports `progress` as a 0–100 integer.
+  const progressPct = isSyncing ? Math.max(8, Math.min(100, Math.round(syncStatus?.progress ?? 0))) : 0
 
   return (
     <header className="header">

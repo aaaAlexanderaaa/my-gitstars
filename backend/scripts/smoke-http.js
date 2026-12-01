@@ -13,8 +13,17 @@ process.env.SESSION_SECRET = 'test-session-secret';
 process.env.APP_URL = 'http://localhost:4111';
 process.env.PORT = '4111';
 
+const fs = require('fs');
 const http = require('http');
+const path = require('path');
 const { sequelize } = require('../src/models');
+
+const expectedFrontendDir = process.env.FRONTEND_DIR || path.resolve(__dirname, '../../frontend/build');
+const frontendBuilt = fs.existsSync(path.join(expectedFrontendDir, 'index.html'));
+if (process.env.SMOKE_REQUIRE_FRONTEND === '1' && !frontendBuilt) {
+  console.error(`SMOKE_REQUIRE_FRONTEND=1 set, but ${expectedFrontendDir}/index.html is missing`);
+  process.exit(1);
+}
 
 // --- stub the database -------------------------------------------------------
 sequelize.authenticate = async () => true;
@@ -90,7 +99,11 @@ function check(name, condition, detail) {
 
   const health = await request('GET', '/api/health');
   check('GET /api/health -> 200 JSON', health.status === 200 && health.headers['content-type'].includes('json'), `${health.status} ${health.body}`);
-  check('health reports frontend present', health.body.includes('"frontend":"ok"'), health.body);
+  if (frontendBuilt) {
+    check('health reports frontend present', health.body.includes('"frontend":"ok"'), health.body);
+  } else {
+    check('health reports frontend missing when unbuilt', health.body.includes('"frontend":"missing"'), health.body);
+  }
 
   const user = await request('GET', '/auth/user');
   check('GET /auth/user unauthenticated -> 401 JSON', user.status === 401 && user.body.includes('Unauthorized'), `${user.status} ${user.body}`);
@@ -104,17 +117,22 @@ function check(name, condition, detail) {
   const unknownAuth = await request('GET', '/auth/nope');
   check('unknown /auth path -> 404 JSON', unknownAuth.status === 404 && unknownAuth.headers['content-type'].includes('json'), `${unknownAuth.status} ${unknownAuth.body}`);
 
-  const root = await request('GET', '/');
-  check('GET / -> 200 html', root.status === 200 && root.headers['content-type'].includes('html'), `${root.status} ${root.headers['content-type']}`);
+  if (frontendBuilt) {
+    const root = await request('GET', '/');
+    check('GET / -> 200 html', root.status === 200 && root.headers['content-type'].includes('html'), `${root.status} ${root.headers['content-type']}`);
 
-  const dash = await request('GET', '/dashboard');
-  check('GET /dashboard -> 301 redirect to /dashboard/', dash.status === 301 && dash.headers.location === '/dashboard/', `${dash.status} ${dash.headers.location}`);
+    const dash = await request('GET', '/dashboard');
+    check('GET /dashboard -> 301 redirect to /dashboard/', dash.status === 301 && dash.headers.location === '/dashboard/', `${dash.status} ${dash.headers.location}`);
 
-  const dashSlash = await request('GET', '/dashboard/');
-  check('GET /dashboard/ -> 200 html', dashSlash.status === 200 && dashSlash.headers['content-type'].includes('html'), `${dashSlash.status} ${dashSlash.headers['content-type']}`);
+    const dashSlash = await request('GET', '/dashboard/');
+    check('GET /dashboard/ -> 200 html', dashSlash.status === 200 && dashSlash.headers['content-type'].includes('html'), `${dashSlash.status} ${dashSlash.headers['content-type']}`);
 
-  const bogusPage = await request('GET', '/totally/unknown/page');
-  check('unknown page -> 404 (not 200 landing page)', bogusPage.status === 404, `${bogusPage.status}`);
+    const bogusPage = await request('GET', '/totally/unknown/page');
+    check('unknown page -> 404 (not 200 landing page)', bogusPage.status === 404, `${bogusPage.status}`);
+  } else {
+    const root = await request('GET', '/');
+    check('GET / without built frontend -> 503 JSON', root.status === 503 && (root.headers['content-type'] || '').includes('json'), `${root.status} ${root.body}`);
+  }
 
   const evilCors = await request('GET', '/api/health', { Origin: 'https://evil.example' });
   check('CORS: foreign origin gets no ACAO header', !evilCors.headers['access-control-allow-origin'], String(evilCors.headers['access-control-allow-origin']));

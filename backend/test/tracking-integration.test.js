@@ -273,4 +273,39 @@ test('programmatic release tracking and v1 summary envelope', async (t) => {
     assert.equal(await TrackedRepo.count(), 0);
     assert.equal(await TrackedRelease.count(), 0);
   });
+
+  await t.test('getTrackedRepoReleases maps upstream GitHub 404 to 502 on explicit refresh and records fetch error', async () => {
+    await resetAll();
+    await TrackingService.syncTrackedRepos([
+      { repo: 'ghost/missing-repo', currently_used_version: '1.0.0' }
+    ]);
+    const tracked = await TrackedRepo.findOne({ where: { repo: 'ghost/missing-repo' } });
+
+    const failingGithub = {
+      rateLimitRemaining: 5000,
+      async getRepositoryMetadata() {
+        const err = new Error('Not Found');
+        err.status = 404;
+        throw err;
+      },
+      async getRepositoryReleases() {
+        return [];
+      }
+    };
+
+    await assert.rejects(
+      () => TrackingSummaryService.getTrackedRepoReleases(tracked.id, {
+        refresh: true,
+        githubService: failingGithub
+      }),
+      (err) => err.status === 502 && /not found or inaccessible on GitHub \(404\)/i.test(err.message)
+    );
+
+    // Non-refresh read succeeds and surfaces the recorded releasesFetchError.
+    const cached = await TrackingSummaryService.getTrackedRepoReleases(tracked.id, {
+      refresh: false,
+      githubService: failingGithub
+    });
+    assert.match(cached.tracked.releasesFetchError, /404/);
+  });
 });

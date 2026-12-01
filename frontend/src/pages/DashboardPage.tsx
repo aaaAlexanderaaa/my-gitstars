@@ -232,6 +232,8 @@ export function DashboardPage() {
         setIsBulkTagging(true)
         try {
           await data.bulkTagStars(targetIds, action, tagText)
+        } catch (err) {
+          data.reportError(err, action === 'add' ? 'Failed to add tag to repositories' : 'Failed to remove tag from repositories')
         } finally {
           setIsBulkTagging(false)
           setConfirmBusy(false)
@@ -250,6 +252,8 @@ export function DashboardPage() {
         setConfirmBusy(true)
         try {
           await data.deleteGlobalTag(tag)
+        } catch (err) {
+          data.reportError(err, `Failed to delete tag "${tag}"`)
         } finally {
           setConfirmBusy(false)
         }
@@ -267,6 +271,8 @@ export function DashboardPage() {
         setConfirmBusy(true)
         try {
           await data.pruneUnfollowed()
+        } catch (err) {
+          data.reportError(err, 'Failed to prune unstarred repositories')
         } finally {
           setConfirmBusy(false)
         }
@@ -285,6 +291,8 @@ export function DashboardPage() {
         try {
           await data.deleteTrackedRepo(item.id)
           updateUrl((prev) => ({ ...prev, repo: null }), 'replace')
+        } catch (err) {
+          data.reportError(err, `Failed to remove ${item.fullName} from tracking`)
         } finally {
           setConfirmBusy(false)
         }

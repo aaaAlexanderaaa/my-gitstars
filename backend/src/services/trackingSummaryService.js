@@ -218,11 +218,20 @@ class TrackingSummaryService {
     const shouldRefresh = options.refresh === true || !tracked.releasesLastFetched;
     if (shouldRefresh) {
       try {
-        await TrackingService.refreshTrackedRepo(tracked.id, options.githubService || null);
+        await TrackingService.refreshTrackedRepo(tracked.id, options.githubService || null, {
+          user: options.user || null
+        });
         await tracked.reload();
       } catch (error) {
-        if (options.refresh === true) throw error;
         await tracked.reload();
+        if (options.refresh === true) {
+          if (error.status === 503) throw error;
+          // Map upstream GitHub errors (e.g., 404 repo missing, 401 bad token) to 502
+          // so callers never confuse them with a missing local TrackedRepo ID or expired session.
+          const upstreamErr = new Error(tracked.releasesFetchError || error.message || 'Upstream GitHub refresh failed');
+          upstreamErr.status = 502;
+          throw upstreamErr;
+        }
       }
     }
 

@@ -62,11 +62,15 @@ export function DetailsModal({
   const [versionSaving, setVersionSaving] = useState(false)
 
   const [newTag, setNewTag] = useState('')
+  const [tagError, setTagError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
   const reqSeqRef = useRef(0)
+  const readmeSeqRef = useRef(0)
 
   useEffect(() => {
+    reqSeqRef.current++
+    readmeSeqRef.current++
     if (!item) return
     setNotesDraft(item.notes ?? '')
     setNotesSaved(false)
@@ -78,6 +82,7 @@ export function DetailsModal({
     setReleasesError(null)
     setReadme('')
     setReadmeError(null)
+    setTagError(null)
   }, [item?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadReleases(target: WorkbenchCardItem, forceRefresh = false) {
@@ -117,6 +122,7 @@ export function DetailsModal({
   }
 
   async function loadReadme(target: WorkbenchCardItem, forceRefresh = false) {
+    const seq = ++readmeSeqRef.current
     setReadmeLoading(true)
     setReadmeError(null)
     try {
@@ -124,11 +130,13 @@ export function DetailsModal({
       const text = await apiGetText(
         `/api/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.name)}/readme${qs}`,
       )
+      if (seq !== readmeSeqRef.current) return
       setReadme(text)
     } catch (err) {
+      if (seq !== readmeSeqRef.current) return
       setReadmeError(errorMessage(err, 'README unavailable'))
     } finally {
-      setReadmeLoading(false)
+      if (seq === readmeSeqRef.current) setReadmeLoading(false)
     }
   }
 
@@ -178,14 +186,38 @@ export function DetailsModal({
     e.preventDefault()
     if (!item || item.kind !== 'tracking') return
     setVersionSaving(true)
+    setReleasesError(null)
     try {
       await onUpdateTrackedMeta(item.id, {
         currently_used_version: trackedVersionDraft.trim() || null,
         source: trackedSourceDraft.trim() || null,
       })
       await loadReleases(item, false)
+    } catch (err) {
+      setReleasesError(errorMessage(err, 'Could not update tracked version'))
     } finally {
       setVersionSaving(false)
+    }
+  }
+
+  async function handleRemoveModalTag(target: WorkbenchCardItem, tag: string) {
+    setTagError(null)
+    try {
+      await onRemoveTag(target, tag)
+    } catch (err) {
+      setTagError(errorMessage(err, `Failed to remove tag "${tag}"`))
+    }
+  }
+
+  async function handleAddModalTag(target: WorkbenchCardItem, rawTag: string) {
+    const trimmed = rawTag.trim()
+    if (!trimmed) return
+    setTagError(null)
+    try {
+      await onAddTag(target, trimmed)
+      setNewTag('')
+    } catch (err) {
+      setTagError(errorMessage(err, 'Failed to add tag'))
     }
   }
 
@@ -261,7 +293,7 @@ export function DetailsModal({
                         type="button"
                         className="ctag-x"
                         aria-label={`Remove ${tag}`}
-                        onClick={() => { void onRemoveTag(item, tag) }}
+                        onClick={() => { void handleRemoveModalTag(item, tag) }}
                       >
                         ×
                       </button>
@@ -269,11 +301,9 @@ export function DetailsModal({
                   ))}
                   <form
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}
-                    onSubmit={async (e) => {
+                    onSubmit={(e) => {
                       e.preventDefault()
-                      if (!newTag.trim()) return
-                      await onAddTag(item, newTag.trim())
-                      setNewTag('')
+                      void handleAddModalTag(item, newTag)
                     }}
                   >
                     <input
@@ -289,6 +319,11 @@ export function DetailsModal({
                     </button>
                   </form>
                 </div>
+                {tagError && (
+                  <div style={{ fontSize: 12, color: 'var(--status-risk)' }} role="alert">
+                    {tagError}
+                  </div>
+                )}
               </div>
 
               <Tabs.Root
@@ -318,9 +353,12 @@ export function DetailsModal({
                     onSaveTrackedMeta={handleSaveTrackedVersion}
                     onUpdateStarVersion={async (ver) => {
                       setVersionSaving(true)
+                      setReleasesError(null)
                       try {
                         await onUpdateStarVersion(item.id, ver)
                         await loadReleases(item, false)
+                      } catch (err) {
+                        setReleasesError(errorMessage(err, 'Could not update running version'))
                       } finally {
                         setVersionSaving(false)
                       }

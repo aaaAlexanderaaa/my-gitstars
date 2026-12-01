@@ -125,6 +125,18 @@ export function RepoCard({
     }
   }
 
+  async function handleRemoveTag(tag: string) {
+    setTagBusy(true)
+    setTagErr(null)
+    try {
+      await onRemoveTag(item, tag)
+    } catch (err) {
+      setTagErr(err instanceof Error ? err.message : `Failed to remove "${tag}"`)
+    } finally {
+      setTagBusy(false)
+    }
+  }
+
   return (
     <article ref={measureRef} className="repo-card" data-repo-card={item.key}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -196,7 +208,7 @@ export function RepoCard({
                   className="ctag-x"
                   disabled={tagBusy}
                   aria-label={`Remove ${tag}`}
-                  onClick={() => { void onRemoveTag(item, tag) }}
+                  onClick={() => { void handleRemoveTag(tag) }}
                 >
                   ×
                 </button>

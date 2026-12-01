@@ -61,7 +61,10 @@ export function MarkdownView({ children, repo, compact }: MarkdownViewProps) {
   const components = useMemo(
     () => ({
       a({ href, children: linkChildren, ...props }: any) {
-        const target = absoluteLinkUrl(String(href ?? ''), repo)
+        if (!href) {
+          return <span {...props}>{linkChildren}</span>
+        }
+        const target = absoluteLinkUrl(String(href), repo)
         return (
           <a {...props} href={target} target="_blank" rel="noopener noreferrer nofollow">
             {linkChildren}
@@ -69,10 +72,11 @@ export function MarkdownView({ children, repo, compact }: MarkdownViewProps) {
         )
       },
       img({ src, alt, ...props }: any) {
+        if (!src) return null
         return (
           <img
             {...props}
-            src={absoluteAssetUrl(String(src ?? ''), repo)}
+            src={absoluteAssetUrl(String(src), repo)}
             alt={alt || ''}
             loading="lazy"
             onError={(event) => {
@@ -86,20 +90,6 @@ export function MarkdownView({ children, repo, compact }: MarkdownViewProps) {
           <div style={{ overflowX: 'auto', margin: '10px 0' }}>
             <table {...props}>{tableChildren}</table>
           </div>
-        )
-      },
-      code({ inline, className, children: codeChildren, ...props }: any) {
-        if (inline) {
-          return (
-            <code {...props} className="inline-code">
-              {codeChildren}
-            </code>
-          )
-        }
-        return (
-          <code {...props} className={className}>
-            {codeChildren}
-          </code>
         )
       },
     }),

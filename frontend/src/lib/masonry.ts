@@ -52,20 +52,20 @@ export function packMasonryColumns(
     return { columns, assignment }
   }
 
-  if (stickyAssignment && stickyAssignment.size > 0) {
-    for (const item of items) {
-      const col = Math.min(safeCols - 1, stickyAssignment.get(item.key) ?? 0)
-      columns[col].push(item)
-      assignment.set(item.key, col)
-    }
-    return { columns, assignment }
-  }
-
+  // Keep already-placed cards locked to their columns (accumulating their real heights)
+  // and append any newly revealed cards to the shortest column so scrolling never jumps
+  // previously visible cards across columns.
   const heights = new Array<number>(safeCols).fill(0)
   for (const item of items) {
-    let bestCol = 0
-    for (let c = 1; c < safeCols; c++) {
-      if (heights[c] < heights[bestCol]) bestCol = c
+    const stickyCol = stickyAssignment?.get(item.key)
+    let bestCol: number
+    if (stickyCol !== undefined) {
+      bestCol = Math.min(safeCols - 1, stickyCol)
+    } else {
+      bestCol = 0
+      for (let c = 1; c < safeCols; c++) {
+        if (heights[c] < heights[bestCol]) bestCol = c
+      }
     }
     columns[bestCol].push(item)
     assignment.set(item.key, bestCol)

@@ -54,7 +54,6 @@ export function MasonryBoard({
   const stickyAssignRef = useRef<Map<string, number>>(new Map())
   const lastOrderSigRef = useRef<string>('')
   const lastColCountRef = useRef<number>(0)
-  const [measureVersion, setMeasureVersion] = useState(0)
   const cardNodesRef = useRef<Map<string, HTMLElement>>(new Map())
 
   const selectedTagsLower = useMemo(
@@ -107,9 +106,8 @@ export function MasonryBoard({
   )
 
   const { columns } = useMemo(() => {
-    void measureVersion
     const freshOrder = orderSig !== lastOrderSigRef.current || colCount !== lastColCountRef.current
-    const canKeepInPlace = !freshOrder && stickyAssignRef.current.size >= windowedItems.length
+    const sticky = !freshOrder && stickyAssignRef.current.size > 0 ? stickyAssignRef.current : null
 
     const packed = packMasonryColumns(
       windowedItems,
@@ -123,33 +121,27 @@ export function MasonryBoard({
           topics: expandedTopics.has(item.key),
         })
       },
-      canKeepInPlace ? stickyAssignRef.current : null,
+      sticky,
     )
 
     lastOrderSigRef.current = orderSig
     lastColCountRef.current = colCount
     stickyAssignRef.current = packed.assignment
     return packed
-  }, [windowedItems, colCount, orderSig, measureVersion, expandedDescs, expandedTags, expandedTopics])
+  }, [windowedItems, colCount, orderSig, expandedDescs, expandedTags, expandedTopics])
 
-  // Record actual rendered card heights once per fresh list so column balance stays pixel-accurate.
+  // Record actual rendered card heights so subsequent scroll appends balance against real DOM heights.
   useLayoutEffect(() => {
     if (view !== 'cards' || colCount <= 1) return
-    let changed = false
     for (const item of windowedItems) {
       const node = cardNodesRef.current.get(item.key)
       if (!node) continue
       const h = node.offsetHeight
-      const prev = measuredHeightsRef.current.get(item.key)
-      if (prev === undefined || Math.abs(prev - h) > 20) {
+      if (h > 0) {
         measuredHeightsRef.current.set(item.key, h)
-        if (prev === undefined) changed = true
       }
     }
-    if (changed) {
-      setMeasureVersion((v) => v + 1)
-    }
-  }, [windowedItems, view, colCount])
+  }, [windowedItems, view, colCount, expandedDescs, expandedTags, expandedTopics])
 
   const toggleSet = useCallback(
     (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (key: string) => {

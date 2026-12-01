@@ -68,7 +68,11 @@ export function useWorkbenchData() {
 
     if (statsRes.status === 'fulfilled') setStats(statsRes.value)
     if (evalRes.status === 'fulfilled') setEvaluations(evalRes.value.evaluations || {})
-    if (trackedRes.status === 'fulfilled') setTrackedRepos(trackedRes.value.repos || [])
+    if (trackedRes.status === 'fulfilled') {
+      setTrackedRepos(trackedRes.value.repos || [])
+    } else {
+      setBanner({ kind: 'error', text: errorMessage(trackedRes.reason, 'Failed to load tracked repositories') })
+    }
     if (syncRes.status === 'fulfilled') {
       setSyncStatus(syncRes.value)
       const active = syncRes.value.status === 'pending' || syncRes.value.status === 'in_progress'
@@ -156,7 +160,8 @@ export function useWorkbenchData() {
       const nextTags = updated?.customTags || updated?.tags || Array.from(new Set([...item.customTags, tag]))
       setRepositories((prev) => prev.map((r) => (r.id === item.id ? { ...r, customTags: nextTags } : r)))
     } else {
-      const merged = Array.from(new Set([...item.customTags, tag]))
+      const incoming = tag.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean)
+      const merged = Array.from(new Set([...item.customTags, ...incoming]))
       const res = await apiSend<{ repo: TrackedRepository }>('PATCH', `/api/tracking/repos/${item.id}`, {
         tags: merged,
       })
@@ -168,10 +173,11 @@ export function useWorkbenchData() {
 
   const removeTag = useCallback(async (item: WorkbenchCardItem, tag: string) => {
     if (item.kind === 'stars') {
+      // Backend `DELETE /api/repos/:id/tags` validates `req.body.tags` (plural).
       const updated = await apiSend<{ tags?: string[]; customTags?: string[] }>(
         'DELETE',
         `/api/repos/${item.id}/tags`,
-        { tag },
+        { tags: [tag] },
       )
       const nextTags = updated?.customTags || updated?.tags || item.customTags.filter((t) => t !== tag)
       setRepositories((prev) => prev.map((r) => (r.id === item.id ? { ...r, customTags: nextTags } : r)))
@@ -218,10 +224,11 @@ export function useWorkbenchData() {
 
   const bulkTagStars = useCallback(
     async (repoIds: number[], action: 'add' | 'delete', tag: string) => {
+      // Backend `POST /api/repos/bulk-tags` accepts action: "add" | "delete".
       await apiSend('POST', '/api/repos/bulk-tags', {
         repoIds,
         tags: [tag],
-        action: action === 'delete' ? 'remove' : 'add',
+        action,
       })
       await loadAllData()
     },
@@ -230,7 +237,8 @@ export function useWorkbenchData() {
 
   const renameGlobalTag = useCallback(
     async (fromTag: string, toTag: string) => {
-      await apiSend('PATCH', `/api/tags/${encodeURIComponent(fromTag)}`, { newTag: toTag })
+      // Backend `PATCH /api/tags/:tag` expects `{ tag: newName }`.
+      await apiSend('PATCH', `/api/tags/${encodeURIComponent(fromTag)}`, { tag: toTag })
       await loadAllData()
     },
     [loadAllData],
@@ -369,6 +377,7 @@ export function useWorkbenchData() {
     isRefreshingTracked,
     banner,
     setBanner,
+    reportError,
     startSync,
     addTag,
     removeTag,

@@ -193,8 +193,9 @@ DB_HOST=127.0.0.1 DB_PORT=25432 npm run migrate
 DB_HOST=127.0.0.1 DB_PORT=25432 npm test
 ```
 
-With a database present the backend suite reports 61 tests and 0 skips. If you see
-skips, the tests you most want are the ones that did not run.
+With a database present the backend suite runs with 0 skips (78 unit and integration
+tests plus the HTTP smoke suite). If you see skips, the tests you most want are the ones
+that did not run.
 
 These suites truncate shared tables, so `test:unit` runs with `--test-concurrency=1`.
 Don't point them at a database you care about.
@@ -204,12 +205,14 @@ Don't point them at a database you care about.
 `.github/workflows/docker-image.yml` runs three jobs on every push and pull request to
 `main`:
 
-**Frontend** — `npm ci --legacy-peer-deps`, then typecheck, lint, test, build.
-Type errors fail the build; `ignoreBuildErrors` is deliberately off (see
+**Frontend** — standard `npm ci` (zero `--legacy-peer-deps`), then typecheck, lint, test,
+build, and uploads `frontend/build` for the backend HTTP smoke test. Type errors fail the
+build; strict TypeScript checks stay on (see
 [Frontend](frontend.md#why-type-checking-is-on)).
 
-**Backend** — against a real `postgres:16-alpine` service container: parse check,
-migrate, roll the last two migrations back and re-apply, unit tests, smoke tests.
+**Backend** — against a real `postgres:16.16-alpine3.24` service container: parse check,
+migrate, roll the last two migrations back and re-apply, unit tests, and HTTP smoke tests
+using the built `frontend/build` artifact (`SMOKE_REQUIRE_FRONTEND=1`).
 CI **fails if the database-backed tests skip**, because a silent skip would stop
 guarding the two bugs that could delete a user's repositories.
 
