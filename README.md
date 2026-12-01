@@ -1,11 +1,11 @@
 # my-gitstars
 
-Self-hosted, single-container **GitHub stars workbench and open-source release tracker** backed by Express, PostgreSQL, and a statically exported Next.js frontend.
+Self-hosted, single-container **GitHub stars workbench and open-source release tracker** backed by Express, PostgreSQL, and a statically built Vite + React + TypeScript + Tailwind + Radix frontend.
 
 `my-gitstars` serves two connected workflows from one PostgreSQL database:
 
-1. **Human stars & annotations workbench**: Sign in with GitHub OAuth, sync your stars non-destructively, organize them with custom tags and boolean queries, keep private Markdown notes, preview READMEs, and inspect copyable release changelogs.
-2. **Authoritative open-source release tracker for automation** *(active roadmap — see [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md) and [docs/work.toml](docs/work.toml))*: Register normalized `owner/repo` software inventories and running versions without requiring or mutating GitHub stars, refresh upstream releases on a 6-hour schedule, evaluate upgrades with a supply-chain cooldown window (default 7 days), and serve a read-only v1 JSON summary for inventory scripts, fleet version dashboards, notification workflows (webhooks/n8n), and AI agents.
+1. **Human stars & annotations workbench**: Sign in with GitHub OAuth, sync your stars non-destructively, browse them in a shortest-column Masonry waterfall layout, organize them with custom tags and boolean queries, keep private Markdown notes, preview READMEs, and inspect copyable release changelogs.
+2. **Authoritative open-source release tracker for automation**: Register normalized `owner/repo` software inventories and running versions without requiring or mutating GitHub stars, refresh upstream releases on a 6-hour schedule, evaluate upgrades with a supply-chain cooldown window (default 7 days), and serve a read-only v1 JSON summary (`GET /api/tracking/releases/summary`) for inventory scripts, fleet version dashboards, notification workflows (webhooks/n8n), and AI agents.
 
 Your stars, notes, and release tracking records live in your own PostgreSQL database. Outbound traffic goes only to GitHub.
 
@@ -16,11 +16,11 @@ Your stars, notes, and release tracking records live in your own PostgreSQL data
        │  session cookie                    │  stars, releases, READMEs
 ┌──────▼──────────────────────────────┐     │
 │  my-gitstars (one container)        ├─────┘
-│  Express API + exported Next.js UI  │◄─ ─ ─ optional Bearer token (planned)
+│  Express API + static Vite React UI │◄──── optional API_BEARER_TOKEN (/api/tracking/*)
 └──────┬──────────────────────────────┘       inventory, dashboards, n8n, agents
        │
 ┌──────▼──────┐
-│ PostgreSQL  │  repos, tags, notes, releases, sessions
+│ PostgreSQL  │  repos, tags, notes, releases, tracked_repos, sessions
 └─────────────┘
 ```
 
@@ -30,24 +30,23 @@ Your stars, notes, and release tracking records live in your own PostgreSQL data
 
 ## Features
 
-### Shipped today (stars workbench & manual release tracking)
+### Stars workbench
 
 - **GitHub OAuth sign-in**: No separate accounts or passwords to manage.
 - **Non-destructive star sync**: Syncs starred repositories manually or on an hourly schedule without deleting unstarred rows or overwriting tags, notes, or version choices.
-- **Custom tags and boolean filtering**: Bulk apply/remove, global rename/delete, and expressions such as `(react OR vue) AND NOT deprecated`.
+- **Shortest-column waterfall Masonry & 100+ tag ergonomics**: Packs variable-height repository cards with zero row-height gaps, outlier length guards, sidebar tag search, searchable tag rename/merge dialog, bulk result-set tagging, and boolean expressions such as `(react OR vue) AND NOT deprecated`.
 - **Private Markdown notes**: Stored per repository and included in dashboard search.
-- **README preview**: Renders sanitized Markdown with images and relative links resolved against each repository's real default branch.
-- **Release tracking and copyable changelogs**: Pick the version you run, track newer releases on a 6-hour schedule for tagged repositories, and copy multi-release changelogs.
+- **README preview**: Renders sanitized Markdown (`rehype-sanitize`, no `style`) with images and relative links resolved against each repository's real default branch.
 - **Portable JSON backup**: Export and import tags, notes, and version choices as JSON.
-- **Light and dark themes**, plus live sync progress.
+- **Light and dark themes**, URL-synced filters/views, and idle-free smart sync progress.
 
-### In progress (automation release tracking — `M-AUTO-01` & `M-OPS-01`)
+### Programmatic release tracking & supply-chain cooldown
 
-- **Programmatic `owner/repo` tracking**: Idempotent registration of in-use open-source repositories and running versions, decoupled from GitHub star lists and covered by the 6-hour release scheduler.
-- **Supply-chain cooldown and semver evaluation**: Filters drafts and prereleases, compares normalized semver tags, computes both `latest` and cooldown-matured `safe` stable releases (default 7 days, configurable), and classifies each repo as `upgrade_available`, `cooldown`, `up_to_date`, `latest_tag_risk`, or `unknown` while keeping latest changelogs available for urgent security review.
-- **Optional Bearer API token**: Opt-in `API_BEARER_TOKEN` checked in constant time (`crypto.timingSafeEqual`) for automation clients while preserving session-cookie auth.
+- **Independent `owner/repo` tracking**: Idempotent `POST /api/tracking/repos/sync` registers in-use open-source repositories and running versions without requiring or mutating GitHub stars, covered by the 6-hour release scheduler.
+- **Supply-chain cooldown and semver evaluation**: Filters drafts and prereleases, normalizes leading `v`, computes both `latest` and cooldown-matured `safe` stable releases (default 7 days, configurable via `RELEASE_COOLDOWN_DAYS` or `?cooldown_days=N`), and classifies each repo as `upgrade_available`, `cooldown`, `up_to_date`, `latest_tag_risk`, or `unknown` while keeping latest changelogs available for urgent security review.
+- **Optional Bearer API token**: Opt-in `API_BEARER_TOKEN` verified in constant time (`crypto.timingSafeEqual`) and scoped strictly to `/api/tracking/*`, preserving session-cookie auth when unset.
 - **Unified read-only v1 JSON summary**: `GET /api/tracking/releases/summary` returning a machine-readable envelope (`schema_version: 1`, `domain: "opensource_releases"`) with `latest`/`safe` windows and `upgrade_status`.
-- **Reproducible pinned container builds**: Exact stable version tags for base and service images while preserving unprivileged `USER node` execution and `tini` signal forwarding.
+- **Reproducible pinned container builds**: Exact stable version tags (`node:22.18.0-alpine3.22`, `postgres:16.16-alpine3.24`) with unprivileged `USER node` execution and `tini` signal forwarding.
 
 ## Quick start
 
@@ -101,16 +100,16 @@ curl http://localhost:4000/api/health   # {"status":"ok","database":"ok",...}
 | [Deployment](docs/deployment.md) | Docker, reverse proxies and TLS, backups, upgrades, and resource notes |
 | [Development](docs/development.md) | Running the two servers locally, project layout, and test suites |
 | [Backend Architecture](docs/architecture.md) | Request lifecycle, data model, star sync, and release-tracking pipelines |
-| [Frontend](docs/frontend.md) | Next.js app structure, state, filtering, Markdown rendering, and theming |
+| [Frontend](docs/frontend.md) | Vite + React + Tailwind + Radix architecture, waterfall layout, filtering, Markdown rendering, and theming |
 | [API Reference](docs/api.md) | Every live HTTP endpoint, its parameters, and its response shape |
 | [Troubleshooting](docs/troubleshooting.md) | Symptom -> cause -> fix for common operational failures |
 | [Contributing](CONTRIBUTING.md) | Workflow, CI checks, and code conventions |
 
 ## Tech stack
 
-- **Frontend** — Next.js 14 (App Router, static export), TypeScript, Tailwind CSS, shadcn/ui, react-markdown
-- **Backend** — Node.js 20, Express, Passport (GitHub), Sequelize, PostgreSQL
-- **Infrastructure** — Docker, Docker Compose
+- **Frontend** — Vite 6, React 18, TypeScript, Tailwind CSS 4, minimal Radix UI primitives, react-markdown
+- **Backend** — Node.js 22, Express, Passport (GitHub), Sequelize, PostgreSQL 16
+- **Infrastructure** — Docker, Docker Compose (pinned Alpine images)
 
 The production image is a single container: Express serves the API and the exported frontend from one origin, eliminating CORS complexity and extra runtime processes.
 

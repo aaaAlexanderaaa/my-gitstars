@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: my-gitstars:latest
+    image: my-gitstars:${APP_IMAGE_TAG:-local}
     ports:
       - "${APP_PORT:-4000}:${PORT:-4000}"
     extra_hosts:
@@ -45,8 +45,11 @@ services:
       - HTTPS_PROXY
       - http_proxy
       - https_proxy
-      # Scheduler and timing knobs, so every variable documented in .env.example
-      # works whether it is set in .env or exported in the calling shell.
+      # Scheduler, release tracking, and timing knobs, so every variable documented
+      # in .env.example works whether it is set in .env or exported in the shell.
+      - API_BEARER_TOKEN
+      - RELEASE_COOLDOWN_DAYS
+      - TRACKING_GITHUB_USER
       - SYNC_TICK_INTERVAL_MS
       - VERSION_TRACKING_TICK_INTERVAL_MS
       - VERSION_TRACKING_TAG
@@ -68,7 +71,7 @@ services:
       retries: 3
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.24
     profiles:
       - local-db
     ports:

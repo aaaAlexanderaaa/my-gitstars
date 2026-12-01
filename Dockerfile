@@ -1,22 +1,22 @@
 # syntax=docker/dockerfile:1
 
 # ---------- Build the frontend ----------
-FROM node:20-alpine AS frontend-builder
-WORKDIR /app/new_frontend
-COPY new_frontend/package*.json ./
-RUN npm ci --legacy-peer-deps
-COPY new_frontend/ ./
+FROM node:22.18.0-alpine3.22 AS frontend-builder
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
 RUN npm run build
 
 # ---------- Install backend runtime dependencies ----------
-FROM node:20-alpine AS backend-deps
+FROM node:22.18.0-alpine3.22 AS backend-deps
 WORKDIR /app/backend
 COPY backend/package*.json ./
 # sequelize-cli is a runtime dependency here because migrations run at container start.
 RUN npm ci --omit=dev
 
 # ---------- Runtime ----------
-FROM node:20-alpine
+FROM node:22.18.0-alpine3.22
 ENV NODE_ENV=production
 WORKDIR /app
 
@@ -24,7 +24,7 @@ WORKDIR /app
 # app's graceful-shutdown handlers actually run on `docker stop`.
 RUN apk add --no-cache tini
 
-COPY --from=frontend-builder /app/new_frontend/out /app/frontend/build
+COPY --from=frontend-builder /app/frontend/build /app/frontend/build
 COPY --from=backend-deps /app/backend/node_modules /app/backend/node_modules
 COPY backend/ /app/backend/
 

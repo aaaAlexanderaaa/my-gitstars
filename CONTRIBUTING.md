@@ -11,8 +11,8 @@ layout and the test suites. The short version:
 
 ```bash
 docker compose --profile local-db up -d db      # postgres on 127.0.0.1:25432
-cd backend      && npm install && npm run migrate && npm run dev
-cd new_frontend && npm install --legacy-peer-deps && npm run dev
+cd backend  && npm install && npm run migrate && npm run dev
+cd frontend && npm install && npm run dev
 ```
 
 ## Workflow
@@ -28,13 +28,13 @@ cd new_frontend && npm install --legacy-peer-deps && npm run dev
 CI runs exactly this. Running it locally is faster than waiting for the red X.
 
 ```bash
-cd new_frontend
+cd frontend
 npm run typecheck && npm run lint && npm test && npm run build
 
 cd ../backend
 npm run check                                   # every file parses
 DB_HOST=127.0.0.1 DB_PORT=25432 npm run migrate
-DB_HOST=127.0.0.1 DB_PORT=25432 npm test        # expect 61 tests, 0 skipped
+DB_HOST=127.0.0.1 DB_PORT=25432 npm test        # expect 77 tests, 0 skipped
 ```
 
 **Do not skip the database step.** Without a reachable PostgreSQL the data-layer tests
@@ -58,8 +58,8 @@ suite goes red. `backend/test/repo-isolation.test.js` exists for exactly this re
 both of its bugs were confirmed that way.
 
 **Keep logic out of components.** Anything worth testing on the frontend belongs in
-`new_frontend/lib/` as a pure function — that is how `filter-repositories.ts` and
-`filter-expression.ts` came to exist. There is no component test runner.
+`frontend/src/lib/` as a pure function — that is how `filter-repos.ts`,
+`filter-expression.ts`, `masonry.ts`, and `url-state.ts` are tested directly with Vitest.
 
 **Use the semantic colour names.** `bg-background`, `text-muted-foreground`,
 `border-border`. A literal `text-gray-900` looks fine in light mode and vanishes in dark

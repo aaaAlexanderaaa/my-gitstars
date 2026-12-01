@@ -165,18 +165,26 @@ the timer.
 without a `progress` update it is marked failed and a new sync may start. Raise it if
 you have a very large account on a slow connection.
 
+## Programmatic release tracking
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `API_BEARER_TOKEN` | *(unset / disabled)* | Optional static Bearer token (`Authorization: Bearer <token>`) scoped strictly to `/api/tracking/*`. Verified in constant time with `crypto.timingSafeEqual`. Leave unset to allow browser session cookies only. |
+| `RELEASE_COOLDOWN_DAYS` | `7` | Days a new stable release must age before it qualifies as `safe` and `upgrade_available`. Can be overridden per query via `?cooldown_days=N` (`0` disables cooldown). |
+| `TRACKING_GITHUB_USER` | *(unset — single-user auto)* | In multi-user installs, selects which signed-in GitHub user's stored OAuth token refreshes programmatically tracked repositories. |
+
 ## Frontend build
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | Backend the `next dev` server proxies `/api` and `/auth` to |
+| `VITE_API_URL` | `http://localhost:4000` | Backend the Vite dev server proxies `/api` and `/auth` to |
 
-Development only. The exported production build makes same-origin relative requests, so
-this value is not baked into it. `REACT_APP_API_URL` is accepted as a legacy fallback.
+Development only. The production static build makes same-origin relative requests, so
+this value is not baked into it.
 
-`FRONTEND_DIR` (backend-side) overrides where Express looks for the exported build. It
-falls back to `frontend/build` (the path used inside the Docker image) and then
-`new_frontend/out` (a local `npm run build`).
+`FRONTEND_DIR` (backend-side) overrides where Express looks for the built frontend. It
+defaults to `frontend/build` (used both locally after `cd frontend && npm run build` and
+inside the Docker image).
 
 ## Worked examples
 

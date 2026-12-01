@@ -199,8 +199,8 @@ remain and bulk release fetching stops below 50. If you hit it, wait for the res
 
 The exported frontend is not where the server expects it. In Docker this should never
 happen (CI asserts the export is in the image) — check you are not mounting over
-`/app/frontend`. Outside Docker, run `cd new_frontend && npm run build`, or point
-`FRONTEND_DIR` at the export.
+`/app/frontend`. Outside Docker, run `cd frontend && npm run build`, or point
+`FRONTEND_DIR` at the build output.
 
 `/api/health` reports this as `"frontend": "missing"`.
 
@@ -230,12 +230,6 @@ same rules apply to imports.
 
 ## Build and tests
 
-### `npm install` fails on peer dependencies
-
-Use `npm install --legacy-peer-deps` in `new_frontend/`. The shadcn/ui component set pins
-Radix versions that npm's strict peer resolution rejects. Docker and CI use the same
-flag.
-
 ### Backend tests report skips
 
 The database-backed tests self-skip when no PostgreSQL is reachable. That is fine
@@ -246,7 +240,7 @@ before shipping anything near the sync:
 docker compose --profile local-db up -d db
 cd backend
 DB_HOST=127.0.0.1 DB_PORT=25432 npm run migrate
-DB_HOST=127.0.0.1 DB_PORT=25432 npm test     # expect 61 tests, 0 skipped
+DB_HOST=127.0.0.1 DB_PORT=25432 npm test     # expect 77 tests, 0 skipped
 ```
 
 CI fails if they skip.

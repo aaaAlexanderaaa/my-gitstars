@@ -12,28 +12,28 @@ depends_on = []
 id = "M-FE-01"
 domain = "frontend"
 name = "Vite + React + Tailwind + Radix Frontend Redesign & Engineering Rebuild"
-slot = "now"
+slot = "done"
 depends_on = ["M-GOV-01"]
 
 [[milestones]]
 id = "M-AUTO-01"
 domain = "backend-api"
 name = "Programmatic Release Tracking, Supply-Chain Cooldown & v1 Summary API"
-slot = "now"
+slot = "done"
 depends_on = ["M-GOV-01"]
 
 [[milestones]]
 id = "M-OPS-01"
 domain = "runtime"
 name = "Reproducible Container Builds with Exact Pinned Images"
-slot = "now"
+slot = "done"
 depends_on = ["M-GOV-01"]
 
 [[milestones]]
 id = "M-MOD-01"
 domain = "modularity"
 name = "Legacy Backend Split & Scoped Discipline Enforcement"
-slot = "later"
+slot = "next"
 depends_on = ["M-FE-01", "M-AUTO-01", "M-OPS-01"]
 
 [[tasks]]
@@ -76,7 +76,7 @@ blocker_options = []
 id = "T-032"
 milestone = "M-FE-01"
 title = "Build standalone Vite + React + TypeScript + Tailwind + minimal Radix SPA replacing Next.js new_frontend/ (zero --legacy-peer-deps, URL-synced filters/selection, smart sync polling, Radix dialogs replacing confirm/prompt, WCAG 2.2 AA contrast/targets, native stars + tracked releases cooldown UI, and bare-URL live browser verification)"
-state = "todo"
+state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]
@@ -88,7 +88,7 @@ blocker_options = []
 id = "T-010"
 milestone = "M-AUTO-01"
 title = "Add optional static Bearer API token middleware (API_BEARER_TOKEN, disabled by default, crypto.timingSafeEqual, scoped to /api/tracking/*, 401 on invalid token, preserving gitstars.sid session behavior) in backend/src/middleware/trackingAuth.js"
-state = "todo"
+state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]
@@ -100,7 +100,7 @@ blocker_options = []
 id = "T-011"
 milestone = "M-AUTO-01"
 title = "Add independent programmatic owner/repo tracking (TrackedRepos + TrackedReleases reversible Sequelize migration, idempotent POST /api/tracking/repos/sync, 6-hour scheduler refresh reusing stored OAuth User.accessToken with rate-limit/backoff guards)"
-state = "todo"
+state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]
@@ -112,7 +112,7 @@ blocker_options = []
 id = "T-012"
 milestone = "M-AUTO-01"
 title = "Add pure semver normalization, prerelease filtering (GitHub flag + tag markers), configurable supply-chain cooldown window (latest/safe, default 7 days), and 5-state upgrade_status evaluator in backend/src/lib/releasePolicy.js with unit tests"
-state = "todo"
+state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]
@@ -124,7 +124,7 @@ blocker_options = []
 id = "T-013"
 milestone = "M-AUTO-01"
 title = "Add unified read-only release summary endpoint GET /api/tracking/releases/summary (?updates_only=true, ?cooldown_days=N, ?include_cooldown=true, ?repo=...) returning the shared v1 JSON envelope (schema_version=1, domain=opensource_releases, owner=my-gitstars, host_id=fleet, summary/delta/items with latest, safe, upgrade_status), real PostgreSQL tests (0 skips), and docs/api.md + docs/configuration.md updates"
-state = "todo"
+state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]
@@ -136,7 +136,7 @@ blocker_options = []
 id = "T-020"
 milestone = "M-OPS-01"
 title = "Pin exact stable version tags or digests on base and service images in Dockerfile, docker-compose.yml, and CI (remove bare latest and floating node:20-alpine / postgres:16-alpine tags), preserve USER node and tini, pass through API_BEARER_TOKEN and RELEASE_COOLDOWN_DAYS without defaults in compose and .env.example, and verify docker compose --profile local-db up --build smoke check"
-state = "todo"
+state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]

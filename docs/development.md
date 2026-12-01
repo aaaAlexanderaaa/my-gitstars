@@ -47,17 +47,14 @@ npm run dev
 **Terminal 2 — frontend on :3000:**
 
 ```bash
-cd new_frontend
-npm install --legacy-peer-deps
+cd frontend
+npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. The Next.js dev server proxies `/api/*` and `/auth/*` to
-`http://localhost:4000` (override with `NEXT_PUBLIC_API_URL`), so the browser only ever
+Open <http://localhost:3000>. The Vite dev server proxies `/api/*` and `/auth/*` to
+`http://localhost:4000` (override with `VITE_API_URL`), so the browser only ever
 talks to one origin and the session cookie works normally.
-
-> `--legacy-peer-deps` is required: the shadcn/ui component set pins Radix versions that
-> npm's strict peer resolution rejects. The Dockerfile and CI use the same flag.
 
 **OAuth in development.** Because `APP_URL` drives the callback URL, register
 `http://localhost:3000/auth/github/callback` on the OAuth app you use for development.
@@ -65,7 +62,7 @@ The backend logs the callback URL it will send at boot — if it does not match 
 registration exactly, sign-in fails.
 
 **Skipping the dev server.** If you build the frontend once
-(`cd new_frontend && npm run build`), the backend serves `new_frontend/out` directly, so
+(`cd frontend && npm run build`), the backend serves `frontend/build` directly, so
 `cd backend && npm start` gives you the whole app on `:4000` with no Docker and no
 second process. No hot reload, but it is the closest thing to production.
 
@@ -82,29 +79,40 @@ backend/
       passport.js         GitHub strategy, user upsert, session (de)serialisation
       routes.js           route order, static serving, SPA fallback, error handler
       proxy.js            outbound proxy agent + container loopback rewriting
-    routes/               auth.js, sync.js, repos.js, releases.js
+    routes/               auth.js, sync.js, repos.js, releases.js, tracking.js
     services/
       githubService.js    Octokit wrapper: retries, rate limits, pagination
       syncService.js      star sync, advisory locking, unfollow reconciliation
-      releaseService.js   release fetch/store/prune, version selection
-      schedulerService.js the two background tickers
+      releaseService.js   starred-repo release fetch/store/prune
+      trackingService.js  programmatic owner/repo tracking sync, CRUD, refresh
+      trackingSummaryService.js  v1 summary envelope & release tracking reads
+      schedulerService.js background star-sync and 6h release-tracking tickers
     models/index.js       Sequelize model definitions and associations
-    lib/tags.js           tag validation and normalisation
-    middleware/auth.js    ensureAuth
+    lib/
+      tags.js             tag validation and normalisation
+      releasePolicy.js    pure semver normalization, prerelease filter, cooldown policy
+    middleware/
+      auth.js             ensureAuth (session cookie)
+      trackingAuth.js     session or constant-time Bearer token for /api/tracking/*
   migrations/             sequelize-cli migrations, applied at container start
   test/                   node --test suites
   scripts/smoke-http.js   full HTTP surface check with the database stubbed
   wait-db.js              blocks container start-up until Postgres accepts connections
 
-new_frontend/
-  app/                    App Router: landing page, dashboard, layout, globals.css
-  components/             feature components + components/ui (shadcn/ui primitives)
-  lib/                    api client, types, filtering, boolean filter parser
-  hooks/                  use-toast, use-mobile
-  scripts/                node --test suites for the lib/ logic
+frontend/
+  index.html, dashboard/index.html, 404.html  Vite multi-page static entrypoints
+  src/
+    entries/              login and dashboard mounts
+    pages/                LoginPage, DashboardPage
+    components/           AppHeader, FilterSidebar, WorkspaceToolbar, MasonryBoard,
+                          RepoCard, DetailsModal, ReleasesCooldownTab, ManageTagsDialog,
+                          TrackRepoDialog, ConfirmDialog, MarkdownView
+    hooks/                useWorkbenchData (single-shot load, smart sync polling)
+    lib/                  api, types, filter-expression, filter-repos, masonry, url-state
+    styles/               layered tokens, shell, and component CSS
 
-Dockerfile                three-stage build → one runtime image
-docker-compose.yml        app + optional bundled postgres (profile: local-db)
+Dockerfile                three-stage pinned build → one runtime image
+docker-compose.yml        app + optional pinned bundled postgres (profile: local-db)
 ```
 
 See [Frontend](frontend.md) for how the client is put together, and
@@ -121,11 +129,11 @@ See [Frontend](frontend.md) for how the client is put together, and
 | `cd backend && npm run migrate:status` | Show migration state |
 | `cd backend && npm run migrate:undo` | Roll the last migration back |
 | `cd backend && npm test` | Unit + integration + HTTP smoke tests |
-| `cd new_frontend && npm run dev` | Frontend dev server with API proxying |
-| `cd new_frontend && npm run build` | Static export into `new_frontend/out` |
-| `cd new_frontend && npm run typecheck` | `tsc --noEmit` |
-| `cd new_frontend && npm run lint` | ESLint |
-| `cd new_frontend && npm test` | Frontend logic tests |
+| `cd frontend && npm run dev` | Vite dev server with API proxying |
+| `cd frontend && npm run build` | Static build into `frontend/build` |
+| `cd frontend && npm run typecheck` | `tsc --noEmit` |
+| `cd frontend && npm run lint` | ESLint |
+| `cd frontend && npm test` | Frontend Vitest logic tests |
 
 ## Database and migrations
 
@@ -153,8 +161,8 @@ No test framework is installed. Everything is `node --test`, and nothing is mock
 beyond the network.
 
 ```bash
-cd backend      && npm test    # 61 unit/integration tests + 34 HTTP smoke checks
-cd new_frontend && npm test    # 33 logic tests
+cd backend  && npm test    # 77 unit/integration tests + 43 HTTP smoke checks
+cd frontend && npm test    # Vitest logic tests (expressions, filters, masonry, URL state)
 ```
 
 **What each suite covers:**
@@ -164,11 +172,13 @@ cd new_frontend && npm test    # 33 logic tests
 | `backend/test/github-service.test.js` | Retry policy, rate-limit handling, pagination termination |
 | `backend/test/repo-isolation.test.js` | Per-user repository scoping, the empty-star-list guard |
 | `backend/test/release-service.test.js` | Version selection, prerelease fallback, pruning, error backoff |
+| `backend/test/release-policy.test.js` | Semver normalization, prerelease tags, 7-day cooldown, 5 upgrade states |
+| `backend/test/tracking-auth.test.js` | Constant-time Bearer token matching and session fallback |
+| `backend/test/tracking-integration.test.js` | Real PostgreSQL `TrackedRepos`/`TrackedReleases` sync, isolation, v1 summary |
 | `backend/test/tags.test.js` | Tag validation and normalisation |
 | `backend/test/proxy.test.js` | Proxy resolution and container loopback rewriting |
-| `backend/scripts/smoke-http.js` | Status codes, content types, auth guards, CORS, SPA routing, OAuth redirect — with the database stubbed |
-| `new_frontend/scripts/test-filter-expression.mjs` | The boolean expression tokenizer and parser |
-| `new_frontend/scripts/test-filter-repositories.mjs` | Filtering, quick filters, sorting, formatting helpers |
+| `backend/scripts/smoke-http.js` | Status codes, content types, auth/Bearer guards, CORS, routing, OAuth redirect |
+| `frontend/src/lib/__tests__/*.test.ts` | Boolean parser, filtering/sorting, 1,000-repo shortest-column Masonry, URL state |
 
 **The database-backed tests self-skip** when no PostgreSQL is reachable, so `npm test`
 works anywhere. They assert on behaviour that only exists in PostgreSQL — `ON CONFLICT`

@@ -258,16 +258,28 @@ GitHub's repository object, plus a camelCase `defaultBranch` alongside GitHub's
 
 Mounted under `/api/releases`. These endpoints wrap their responses in `success`.
 
+### `GET /api/releases/evaluations`
+
+Returns cooldown-evaluated release readiness (`upgrade_status`, `update_available`,
+`latest`, `safe`) for every starred repository belonging to the signed-in user that has
+cached releases or a selected version. Accepts `?cooldown_days=<int >= 0>` (defaults to
+`RELEASE_COOLDOWN_DAYS` or `7`).
+
 ### `GET /api/releases/repo/:repoId`
 
 Releases for one repository, newest first. Refreshes from GitHub if the cached copy is
-over 24 hours old, or always with `?refresh=true`.
+over 24 hours old, or always with `?refresh=true`. Accepts `?cooldown_days=<int >= 0>`
+and includes an `evaluation` block alongside `releases` and `repo`.
 
 ```json
 { "success": true,
   "releases": [ { "id": 9, "tagName": "v2.1.0", "name": "2.1.0", "body": "…",
                   "publishedAt": "2026-07-01T00:00:00.000Z",
                   "isPrerelease": false, "isDraft": false } ],
+  "evaluation": { "upgrade_status": "upgrade_available", "update_available": true,
+                  "cooldown_days": 7, "latest_version": "2.1.0", "safe_version": "2.1.0",
+                  "latest": { "tag": "v2.1.0", "version": "2.1.0", "published_at": "2026-07-01T00:00:00.000Z", "age_days": 25.0, "url": "https://github.com/o/r/releases/tag/v2.1.0" },
+                  "safe":   { "tag": "v2.1.0", "version": "2.1.0", "published_at": "2026-07-01T00:00:00.000Z", "age_days": 25.0, "url": "https://github.com/o/r/releases/tag/v2.1.0" } },
   "repo": { "id": 17, "latestVersion": "v2.1.0", "currentlyUsedVersion": "v2.0.3",
             "updateAvailable": true, "hasReleases": true,
             "releasesLastFetched": "2026-07-26T08:00:00.000Z" } }
@@ -320,6 +332,90 @@ repositories and the run stops early when the GitHub rate limit falls below 50.
                "errors": [ { "repoId": 8, "repoName": "o/r", "error": "Not Found" } ] } }
 ```
 
+## Programmatic release tracking
+
+All `/api/tracking/*` routes operate independently of GitHub stars (`TrackedRepos` and
+`TrackedReleases` tables) and accept either an authenticated browser session cookie
+(`gitstars.sid`) or `Authorization: Bearer <API_BEARER_TOKEN>` when `API_BEARER_TOKEN`
+is configured. Bearer tokens are strictly scoped to `/api/tracking/*` and never unlock
+`/api/repos/*`, `/auth/*`, or star-sync routes.
+
+### `POST /api/tracking/repos/sync`
+
+Idempotently register or update normalized lowercase `owner/repo` entries and their
+running versions without requiring or modifying GitHub stars. Accepts either a bare JSON
+array or `{ "repos": [...], "mode": "upsert" | "replace" }`.
+
+```json
+[
+  { "repo": "traefik/traefik", "currently_used_version": "3.2.1", "source": "compose-edge", "notes": "Edge proxy" },
+  { "repo": "immich-app/immich", "currently_used_version": "latest", "source": "compose-media" }
+]
+```
+
+Omitting optional fields (`source`, `notes`, `tags`) preserves existing saved values on
+update. `mode: "replace"` deletes omitted tracked rows (refusing an empty replace unless
+`allow_empty_replace: true` is passed).
+
+### `GET /api/tracking/releases/summary`
+
+Unified read-only v1 JSON envelope for downstream dashboards, inventory scripts,
+webhooks, and AI agents. Strictly side-effect-free on `GET`.
+
+Query parameters:
+
+- `updates_only=true`: Return only `upgrade_available` and `latest_tag_risk` entries.
+- `include_cooldown=true`: Also include `cooldown` entries when `updates_only=true`.
+- `cooldown_days=<int >= 0>`: Override `RELEASE_COOLDOWN_DAYS` (default `7`; pass `0` for immediate comparison).
+- `repo=<owner/repo[,owner2/repo2]>`: Filter to one or more normalized repositories.
+
+```json
+{
+  "schema_version": 1,
+  "domain": "opensource_releases",
+  "owner": "my-gitstars",
+  "host_id": "fleet",
+  "generated_at": "2026-12-01T00:00:00.000Z",
+  "stale_after_seconds": 28800,
+  "status": "ok",
+  "error": null,
+  "summary": {
+    "total": 1,
+    "upgrade_available": 1,
+    "cooldown": 0,
+    "up_to_date": 0,
+    "latest_tag_risk": 0,
+    "unknown": 0,
+    "fetch_errors": 0
+  },
+  "delta": { "added": [], "changed": [], "removed": [] },
+  "items": [
+    {
+      "repo": "traefik/traefik",
+      "currently_used_version": "3.2.1",
+      "upgrade_status": "upgrade_available",
+      "update_available": true,
+      "cooldown_days": 7,
+      "latest_version": "3.4.0",
+      "safe_version": "3.3.2",
+      "latest": { "tag": "v3.4.0", "version": "3.4.0", "published_at": "2026-11-29T00:00:00.000Z", "age_days": 2.0, "url": "https://github.com/traefik/traefik/releases/tag/v3.4.0" },
+      "safe": { "tag": "v3.3.2", "version": "3.3.2", "published_at": "2026-11-16T00:00:00.000Z", "age_days": 15.0, "url": "https://github.com/traefik/traefik/releases/tag/v3.3.2" },
+      "release_url": "https://github.com/traefik/traefik/releases/tag/v3.3.2",
+      "published_at": "2026-11-16T00:00:00.000Z",
+      "checked_at": "2026-12-01T00:00:00.000Z",
+      "fetch_error": null
+    }
+  ]
+}
+```
+
+### `GET /api/tracking/repos`, `POST /api/tracking/repos`, `PATCH /api/tracking/repos/:id`, `DELETE /api/tracking/repos/:id`, `GET /api/tracking/repos/:id/releases`, `POST /api/tracking/refresh`
+
+Workbench management routes for viewing tracked repositories with upstream GitHub
+metadata, adding/editing/removing single tracked repositories, reading full cached
+release changelogs (with optional `?refresh=true`), and triggering an on-demand batch
+refresh (reusing the stored OAuth `User.accessToken`).
+
 ## Export and import
 
 ### `GET /api/export`
@@ -361,7 +457,7 @@ Sync first, then import.
 
 ### Repository
 
-Returned by `GET /api/repos`. Mirrors `new_frontend/lib/types.ts`.
+Returned by `GET /api/repos`. Mirrors `frontend/src/lib/types.ts`.
 
 | Field | Type | Notes |
 | --- | --- | --- |

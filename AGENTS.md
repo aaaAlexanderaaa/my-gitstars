@@ -40,9 +40,7 @@ Line counts and banned catch-all folder names in [docs-policy.toml](docs-policy.
 
 | Legacy path | Observed size / issue | Rule while in `observed` stage |
 |---|---|---|
-| `new_frontend/app/dashboard/page.tsx` | 903 lines | Keep frozen; replaced by the Vite + React + Tailwind + Radix frontend planned in `T-031` / `docs/design/DESIGN.md`. |
 | `backend/src/routes/repos.js` | 729 lines | Keep stable; place new API groups (tracking sync, release summaries, cooldown evaluation) in dedicated route, service, and `lib/` modules. |
-| `new_frontend/components/ui/sidebar.tsx` | 726 lines | Unused upstream shadcn/ui primitive; retired when the Vite frontend replaces `new_frontend/` (`T-031`). |
 | `backend/test/helpers/` | Catch-all directory name | Keep existing imports intact until migrated; place new test support under capability-named folders (e.g., `backend/test/fixtures/`). |
 
 ## 5. Security, Data & Runtime Invariants
@@ -68,7 +66,7 @@ Verify against real execution paths before marking work complete (details in [do
 
 ```bash
 # Frontend (typecheck, lint, logic tests, static build)
-cd new_frontend && npm run typecheck && npm run lint && npm test && npm run build
+cd frontend && npm run typecheck && npm run lint && npm test && npm run build
 
 # Backend syntax, migrations, and real PostgreSQL tests (0 skipped required)
 docker compose --profile local-db up -d db

@@ -13,7 +13,7 @@ authority: guidance
 Measured against commit `1f405f7` (clean working tree, Path B onboarding for an existing codebase; re-inventoried on 2026-11-30 via `read_rules.py onboard`):
 
 - **Codebase size**: 12,168 lines across 151 code/style files (web UI and CSS present).
-- **Stack**: Express + Sequelize + PostgreSQL backend (`backend/src/`), static SPA frontend (currently Next.js 14 static export under `new_frontend/`, approved for Vite + React + Tailwind + minimal Radix migration in `T-031`), single-container Docker deployment.
+- **Stack**: Express + Sequelize + PostgreSQL backend (`backend/src/`), standalone Vite + React + TypeScript + Tailwind + minimal Radix SPA (`frontend/src/`), single-container Docker deployment with exact pinned images.
 - **Current adoption stage**: `observed` — structural gaps and legacy file-size debt report as non-blocking advisories while existing CI and business behavior stay intact.
 - **Helper scripts**: `template-project` Python checker scripts are not vendored into this Node.js/TypeScript repository; `check_docs.py --root <repo>` runs externally against this repository root when syncing or auditing.
 
@@ -38,12 +38,10 @@ Measured against the reminder budgets in [docs-policy.toml](../docs-policy.toml)
 
 | Path | Observed metric | Classification | Handling rule |
 |---|---|---|---|
-| `new_frontend/app/dashboard/page.tsx` | 903 lines | Oversized source file | Frozen; replaced by the Vite + React + Tailwind + Radix frontend in `T-031`. |
 | `backend/src/routes/repos.js` | 729 lines | Oversized source file | Keep stable; place new API groups (tracking sync, cooldown summary) in dedicated route, service, and `lib/` modules. |
-| `new_frontend/components/ui/sidebar.tsx` | 726 lines | Unused generated UI primitive | One of 39 unused shadcn/ui files from initial scaffolding; retired when `new_frontend/` is replaced in `T-031`. |
 | `backend/test/helpers/` (`db.js`) | Catch-all directory name | Directory naming debt | Keep existing imports working until migrated; place new test support under capability-named directories (e.g., `backend/test/fixtures/`). |
 
-`new_frontend/app/globals.css` measures 112 lines and sits within the style reminder budget.
+*(The former Next.js debt files `new_frontend/app/dashboard/page.tsx` and `new_frontend/components/ui/sidebar.tsx` were retired when `frontend/` replaced `new_frontend/`.)*
 
 ## 4. Roadmap Pointer & Advancing Beyond `observed`
 

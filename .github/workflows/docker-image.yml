@@ -16,19 +16,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22.18.0"
           cache: npm
-          cache-dependency-path: new_frontend/package-lock.json
-      - run: npm ci --legacy-peer-deps
-        working-directory: new_frontend
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
       - run: npm run typecheck
-        working-directory: new_frontend
+        working-directory: frontend
       - run: npm run lint
-        working-directory: new_frontend
+        working-directory: frontend
       - run: npm test
-        working-directory: new_frontend
+        working-directory: frontend
       - run: npm run build
-        working-directory: new_frontend
+        working-directory: frontend
 
   backend:
     name: Backend tests
@@ -40,7 +40,7 @@ jobs:
     # could delete a user's repositories.
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine3.24
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22.18.0"
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci

@@ -46,9 +46,9 @@ the API process, and "cache" means a PostgreSQL row or an in-process LRU map. Fo
 single-user or small-team self-hosted tool this is the right trade: one container to
 run, one database to back up.
 
-The frontend is a **static export**. `next build` with `output: 'export'` produces
-plain HTML/JS in `new_frontend/out`, which Express serves. No Node.js rendering, no
-`next start`, no second port in production.
+The frontend is a **static Vite build**. `vite build` produces plain HTML, CSS, and
+hashed JS bundles in `frontend/build` (`/`, `/dashboard/`, `/404.html`), which Express
+serves directly. No SSR server, no second port in production.
 
 ## Request lifecycle
 

@@ -24,9 +24,7 @@ managed_paths = []
 [layout]
 source_roots = [
   "backend/src",
-  "new_frontend/app",
-  "new_frontend/components",
-  "new_frontend/lib",
+  "frontend/src",
 ]
 doc_roots = []
 placeholder_names = ["README.md", ".gitkeep"]
@@ -34,7 +32,7 @@ harness_paths = [
   "backend/migrations",
   "backend/scripts",
   "backend/test",
-  "new_frontend/scripts",
+  "frontend/src/lib/__tests__",
   "docs",
   ".github",
 ]
@@ -49,10 +47,10 @@ forbid_catchall_dirs = ["utils", "helpers", "common", "misc"]
 [commands]
 backend_check = "cd backend && npm run check"
 backend_test = "cd backend && npm test"
-frontend_typecheck = "cd new_frontend && npm run typecheck"
-frontend_lint = "cd new_frontend && npm run lint"
-frontend_test = "cd new_frontend && npm test"
-frontend_build = "cd new_frontend && npm run build"
+frontend_typecheck = "cd frontend && npm run typecheck"
+frontend_lint = "cd frontend && npm run lint"
+frontend_test = "cd frontend && npm test"
+frontend_build = "cd frontend && npm run build"
 
 [severity]
 broken_links_and_ids = "error"

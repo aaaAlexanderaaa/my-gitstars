@@ -187,11 +187,11 @@ docker compose exec app npx sequelize-cli db:migrate:status
 ## Running without Docker
 
 ```bash
-cd new_frontend && npm ci --legacy-peer-deps && npm run build
-cd ../backend  && npm ci --omit=dev && npm run migrate && npm start
+cd frontend && npm ci && npm run build
+cd ../backend && npm ci --omit=dev && npm run migrate && npm start
 ```
 
-The backend finds the export at `new_frontend/out` automatically (override with
+The backend finds the static build at `frontend/build` automatically (override with
 `FRONTEND_DIR`) and serves the whole app on `PORT`. Use a process supervisor — systemd,
 pm2 — that restarts on exit and delivers `SIGTERM` on stop.
 
