@@ -1,0 +1,1918 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>my-gitstars — Card-Grid Workbench Preview</title>
+  <style>
+    /* =========================================================================
+       Layer 1: Official Semantic Design Tokens (DESIGN.md)
+       Radix UI Colors v3 (slate, grass, amber, red) + Apple Blue (#0071E3 / #0066CC)
+       ========================================================================= */
+    :root {
+      --bg-canvas: #f0f3f7;
+      --bg-canvas-glow: radial-gradient(1200px 520px at 16% -10%, oklch(0.955 0.02 242 / 0.8), transparent 62%);
+      --bg-surface: #ffffff;
+      --bg-subtle: #f7f8fa;
+      --bg-hover: rgba(28, 32, 36, 0.04);
+      --bg-frost: rgba(255, 255, 255, 0.88);
+
+      --ink-primary: #1c2024;
+      --ink-secondary: #525866;
+      --ink-muted: #60646c;
+      --ink-on-accent: #ffffff;
+
+      --hairline: #dde0e7;
+      --hairline-soft: rgba(28, 32, 36, 0.07);
+      --control-border: #80838d;
+
+      --accent: #0066cc;
+      --accent-fill: #0071e3;
+      --accent-fill-hover: #0066cc;
+      --accent-soft: #eef5fc;
+      --accent-border: rgba(0, 102, 204, 0.24);
+
+      --status-ready: #2a7e3b;
+      --status-ready-bg: #f5fbf5;
+      --status-ready-border: rgba(42, 126, 59, 0.28);
+
+      --status-cooldown-dot: #ab6400;
+      --status-cooldown-ink: #945600;
+      --status-cooldown-bg: #fefbf3;
+      --status-cooldown-border: rgba(171, 100, 0, 0.28);
+
+      --status-risk: #ce2c31;
+      --status-risk-bg: #fff7f7;
+      --status-risk-border: rgba(206, 44, 49, 0.28);
+
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.025);
+      --shadow-card-hover: 0 4px 14px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-modal: 0 16px 48px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+
+      --radius-card: 12px;
+      --radius-modal: 14px;
+      --radius-pill: 9999px;
+      --sidebar-w: 256px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      --font-mono: "SF Mono", "Geist Mono", ui-monospace, Menlo, monospace;
+    }
+
+    html.dark {
+      color-scheme: dark;
+      --bg-canvas: #111113;
+      --bg-canvas-glow: radial-gradient(1100px 480px at 14% -8%, oklch(0.22 0.022 245 / 0.4), transparent 60%);
+      --bg-surface: #18191b;
+      --bg-subtle: #212225;
+      --bg-hover: rgba(255, 255, 255, 0.05);
+      --bg-frost: rgba(24, 25, 27, 0.9);
+
+      --ink-primary: #edeef0;
+      --ink-secondary: #b9bec7;
+      --ink-muted: #b0b4ba;
+      --ink-on-accent: #ffffff;
+
+      --hairline: #2c2f36;
+      --hairline-soft: rgba(255, 255, 255, 0.07);
+      --control-border: #696e77;
+
+      --accent: #5eb0ff;
+      --accent-fill: #0071e3;
+      --accent-fill-hover: #0a84ff;
+      --accent-soft: rgba(94, 176, 255, 0.14);
+      --accent-border: rgba(94, 176, 255, 0.32);
+
+      --status-ready: #57c272;
+      --status-ready-bg: rgba(87, 194, 114, 0.12);
+      --status-ready-border: rgba(87, 194, 114, 0.3);
+
+      --status-cooldown-dot: #f5b942;
+      --status-cooldown-ink: #f5c35b;
+      --status-cooldown-bg: rgba(245, 185, 66, 0.12);
+      --status-cooldown-border: rgba(245, 185, 66, 0.3);
+
+      --status-risk: #ff7376;
+      --status-risk-bg: rgba(255, 115, 118, 0.12);
+      --status-risk-border: rgba(255, 115, 118, 0.3);
+
+      --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04);
+      --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.35);
+      --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    /* =========================================================================
+       Layer 2: 100dvh Flex Shell (fixes brittle calc(100vh - 73px))
+       ========================================================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink-primary);
+      background: var(--bg-canvas);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent-fill); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+    .tab-short { display: none; }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .header {
+      flex: 0 0 auto;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--hairline);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 10;
+    }
+    .header-left, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .header-right { gap: 6px; }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--accent-fill);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-canvas);
+      border: 1px solid var(--hairline);
+      gap: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      border-radius: var(--radius-pill);
+      padding: 3px 11px;
+      min-height: 26px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .seg-btn:hover { color: var(--ink-primary); }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .seg-count { font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+    .seg-btn[aria-pressed="true"] .seg-count { color: var(--accent); font-weight: 600; }
+
+    .sync-group { display: inline-flex; align-items: center; gap: 8px; }
+    .sync-meta { font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+
+    .header-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      padding-left: 4px;
+    }
+    .header-stats strong { color: var(--ink-primary); font-weight: 600; margin-left: 3px; }
+    .header-stats .stat-ready strong { color: var(--status-ready); }
+    .header-stats .stat-cool strong { color: var(--status-cooldown-ink); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--control-border);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    }
+    .btn:hover { background: var(--bg-subtle); }
+    .btn.primary {
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+      color: var(--ink-on-accent);
+    }
+    .btn.primary:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
+    .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-secondary); }
+    .btn.ghost:hover { background: var(--bg-hover); color: var(--ink-primary); }
+    .btn.danger-ghost { border-color: transparent; background: transparent; color: var(--status-risk); }
+    .btn.danger-ghost:hover { background: var(--status-risk-bg); }
+    .btn.icon-only { width: 32px; height: 32px; padding: 0; }
+    .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2px 8px 2px 3px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      display: grid;
+      place-items: center;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+
+    .sync-progress {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      overflow: hidden;
+    }
+    .sync-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-fill);
+      transition: width 260ms var(--ease-out);
+    }
+
+    /* =========================================================================
+       Body: 256px Faceted Sidebar + Full-Width Card Grid Canvas
+       ========================================================================= */
+    .body-shell {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      background-color: var(--bg-canvas);
+      background-image: var(--bg-canvas-glow);
+    }
+
+    /* Left Faceted Filter Sidebar (Preserves Boolean + Tag Search + Custom/Lang/Topics) */
+    .sidebar {
+      width: var(--sidebar-w);
+      flex: 0 0 var(--sidebar-w);
+      background: var(--bg-surface);
+      border-right: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sidebar-top {
+      flex: 0 0 auto;
+      padding: 12px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sidebar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .expr-row { display: flex; gap: 6px; }
+    .input {
+      width: 100%;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--control-border);
+      background: var(--bg-surface);
+      font-size: 12.5px;
+      transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+    }
+    .input::placeholder { color: var(--ink-muted); }
+    .input:focus {
+      border-color: var(--accent-fill);
+      box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
+      outline: none;
+    }
+    .input.sm { height: 30px; font-size: 12px; }
+    .expr-hint { font-size: 11px; color: var(--ink-muted); line-height: 1.35; }
+
+    .sidebar-search-wrap { position: relative; }
+    .sidebar-search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-muted);
+      pointer-events: none;
+      display: flex;
+    }
+    .sidebar-search-input { padding-left: 30px; padding-right: 26px; }
+    .sidebar-tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .link-btn {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .link-btn:hover { background: var(--accent-soft); }
+
+    .sidebar-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      padding: 10px 10px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px 5px;
+    }
+    .cat-toggle {
+      border: 0;
+      background: transparent;
+      padding: 2px 4px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+    .cat-toggle:hover { background: var(--bg-hover); }
+    .cat-badge {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-pill);
+      padding: 0 7px;
+      line-height: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+    .cat-list { display: flex; flex-direction: column; gap: 2px; }
+    .facet-row {
+      width: 100%;
+      min-height: 28px;
+      padding: 3px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 120ms var(--ease-out);
+    }
+    .facet-row:hover { background: var(--bg-hover); color: var(--ink-primary); }
+    .facet-row[aria-pressed="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .facet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+    .facet-count {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .facet-row[aria-pressed="true"] .facet-count { color: var(--accent); font-weight: 600; }
+    .more-btn {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .more-btn:hover { background: var(--bg-hover); color: var(--ink-primary); }
+
+    /* =========================================================================
+       Right Full-Width Main Workspace (Sticky Toolbar + 3-Col Card Grid!)
+       ========================================================================= */
+    .main-area {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .toolbar {
+      flex: 0 0 auto;
+      background: var(--bg-frost);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--hairline);
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      z-index: 6;
+    }
+    .toolbar-row-1 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      position: relative;
+      flex: 1 1 260px;
+      min-width: 200px;
+    }
+    .search-box-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-muted);
+      pointer-events: none;
+      display: flex;
+    }
+    .search-box input { padding-left: 34px; padding-right: 34px; }
+    .kbd {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+      border: 1px solid var(--hairline);
+      border-radius: 5px;
+      padding: 0 5px;
+      line-height: 18px;
+      pointer-events: none;
+    }
+
+    .select-pill {
+      appearance: none;
+      -webkit-appearance: none;
+      height: 32px;
+      padding: 0 28px 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--control-border);
+      background-color: var(--bg-surface);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2360646C' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    html.dark .select-pill {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    }
+
+    /* Preserved Filtered-Result-Set Bulk Tagger */
+    .bulk-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .bulk-input { width: 158px; }
+
+    .toolbar-row-2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .quick-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .qpill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 27px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--hairline);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .qpill:hover { background: var(--bg-subtle); color: var(--ink-primary); border-color: var(--control-border); }
+    .qpill[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot.ready { background: var(--status-ready); }
+    .dot.cooldown { background: var(--status-cooldown-dot); }
+    .dot.risk { background: var(--status-risk); }
+    .dot.uptodate { background: var(--control-border); }
+
+    .toolbar-right-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+    .denom { font-size: 12px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .denom strong { color: var(--ink-primary); font-weight: 600; }
+
+    .active-strip {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+    .active-strip.visible { display: flex; }
+    .active-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      padding: 0 8px 0 9px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-fill);
+      color: #fff;
+      border: 0;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .mobile-filter-btn { display: none; }
+
+    /* =========================================================================
+       Shortest-Column Waterfall Masonry (3 cols @ 1440px, 2 @ 780px, 4-5 @ 1920+)
+       ========================================================================= */
+    .grid-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      padding: 14px 16px 28px;
+    }
+
+    .masonry-board {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .masonry-col {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .repo-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 13px 14px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 10px;
+      transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    }
+    .repo-card:hover {
+      border-color: var(--control-border);
+      box-shadow: var(--shadow-card-hover);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title-wrap { min-width: 0; flex: 1; }
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      letter-spacing: -0.01em;
+    }
+    .card-title:hover { color: var(--accent); text-decoration: underline; }
+    .card-owner { color: var(--ink-muted); font-weight: 400; }
+    .card-meta-badges {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: -3px;
+    }
+    .source-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--ink-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-pill);
+      padding: 1px 7px;
+      line-height: 18px;
+    }
+
+    /* Full-width description up to 6 lines; outlier descriptions soft-clamp with inline Show more */
+    .card-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      text-wrap: pretty;
+      overflow-wrap: anywhere;
+    }
+    .card-desc.clamped {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 6;
+      overflow: hidden;
+    }
+    .desc-toggle-btn {
+      margin-top: -5px;
+      align-self: flex-start;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+    .desc-toggle-btn:hover { text-decoration: underline; }
+
+    .card-date { font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .status-pill.ready { color: var(--status-ready); background: var(--status-ready-bg); border-color: var(--status-ready-border); }
+    .status-pill.cooldown { color: var(--status-cooldown-ink); background: var(--status-cooldown-bg); border-color: var(--status-cooldown-border); }
+    .status-pill.risk { color: var(--status-risk); background: var(--status-risk-bg); border-color: var(--status-risk-border); }
+
+    /* Custom Tags (Apple Blue) + GitHub Topics (Neutral Slate) + Inline "+" Add */
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .ctag {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 3px 1px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 20px;
+    }
+    .ctag.active-match {
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+      color: #fff;
+    }
+    .ctag-btn {
+      border: 0;
+      background: transparent;
+      padding: 0 2px 0 0;
+      cursor: pointer;
+      color: inherit;
+    }
+    .ctag-btn:hover { text-decoration: underline; }
+    .ctag-x {
+      width: 20px;
+      height: 20px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .ctag-x:hover { background: rgba(206, 44, 49, 0.16); color: var(--status-risk); }
+    .ctag.active-match .ctag-x:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+    .gtopic {
+      border: 1px solid var(--hairline);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border-radius: var(--radius-pill);
+      padding: 1px 8px;
+      font-size: 11.5px;
+      line-height: 20px;
+      cursor: pointer;
+      transition: background 120ms var(--ease-out), border-color 120ms var(--ease-out);
+    }
+    .gtopic:hover { background: var(--bg-hover); border-color: var(--control-border); color: var(--ink-primary); }
+    .gtopic.active-match {
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+      color: #fff;
+    }
+    .more-pill {
+      border: 1px dashed var(--control-border);
+      background: transparent;
+      color: var(--ink-secondary);
+      border-radius: var(--radius-pill);
+      padding: 1px 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 20px;
+      cursor: pointer;
+    }
+    .more-pill:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+    .inline-add-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid var(--control-border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-grid;
+      place-items: center;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .inline-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+    /* Guaranteed Single-Row Aligned Footer (never wraps unevenly on wide languages!) */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 6px;
+      padding-top: 9px;
+      border-top: 1px solid var(--hairline-soft);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+    .footer-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .metric { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; }
+    .ver-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: -0.02em;
+      padding: 1px 5px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .ver-pill.ready { border-color: var(--status-ready-border); background: var(--status-ready-bg); color: var(--status-ready); }
+    .ver-pill.cooldown { border-color: var(--status-cooldown-border); background: var(--status-cooldown-bg); color: var(--status-cooldown-ink); }
+    .ver-pill.risk { border-color: var(--status-risk-border); background: var(--status-risk-bg); color: var(--status-risk); }
+    .lang-pill {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+    .details-btn {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .details-btn:hover { background: var(--accent-soft); }
+
+    /* Optional Compact Table View */
+    .compact-table {
+      background: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+    .compact-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 90px 185px 72px;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--hairline-soft);
+    }
+    .compact-row:hover { background: var(--bg-hover); }
+
+    /* =========================================================================
+       On-Demand Centered Details Dialog (max-w-5xl, 88dvh) & Manage Tags Dialog
+       ========================================================================= */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.38);
+      backdrop-filter: blur(2px);
+      z-index: 40;
+      place-items: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal-dialog {
+      width: min(980px, 100%);
+      height: min(760px, 88dvh);
+      background: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-modal);
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-dialog.narrow { width: min(560px, 100%); height: min(620px, 84dvh); }
+
+    .modal-head {
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .modal-title { margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .modal-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 20px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .mtab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 6px 12px 9px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      position: relative;
+    }
+    .mtab:hover { color: var(--ink-primary); }
+    .mtab[aria-selected="true"] { color: var(--accent); }
+    .mtab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent-fill);
+    }
+    .modal-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      padding: 18px 20px;
+    }
+
+    .version-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .v-tile {
+      background: var(--bg-subtle);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .v-label { font-size: 11.5px; color: var(--ink-muted); }
+    .v-val { font-size: 15px; font-weight: 600; font-family: var(--font-mono); }
+    .v-sub { font-size: 12px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+
+    .cooldown-callout {
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .cooldown-callout.ready { background: var(--status-ready-bg); border: 1px solid var(--status-ready-border); color: var(--status-ready); }
+    .cooldown-callout.cooldown { background: var(--status-cooldown-bg); border: 1px solid var(--status-cooldown-border); color: var(--status-cooldown-ink); }
+    .cooldown-callout.risk { background: var(--status-risk-bg); border: 1px solid var(--status-risk-border); color: var(--status-risk); }
+
+    .release-card {
+      padding: 13px 15px;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      background: var(--bg-surface);
+    }
+    .release-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+    .release-badge {
+      font-size: 11.5px;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--hairline);
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .release-card ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-secondary); }
+    .release-card li { margin-bottom: 4px; }
+
+    .manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--hairline-soft);
+    }
+    .manage-row:hover { background: var(--bg-hover); }
+
+    .scrim {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.3);
+      z-index: 25;
+    }
+    .scrim.visible { display: block; }
+
+    /* Responsive Half-Screen (760–1023px) & Mobile (<= 759px) */
+    @media (max-width: 1023px) {
+      .header-stats, .sync-meta { display: none; }
+      .mobile-filter-btn { display: inline-flex; }
+      .sidebar {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        bottom: 10px;
+        width: min(286px, calc(100vw - 24px));
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-modal);
+        box-shadow: var(--shadow-modal);
+        z-index: 30;
+        display: none;
+      }
+      .sidebar.open { display: flex; }
+    }
+
+    @media (max-width: 759px) {
+      .app-shell { height: auto; min-height: 100dvh; overflow: visible; }
+      .body-shell { overflow: visible; }
+      .grid-scroll { overflow: visible; padding: 10px 10px 24px; }
+      .header { padding: 8px 10px; gap: 8px; position: sticky; top: 0; flex-wrap: nowrap; }
+      .header-left { gap: 6px; min-width: 0; }
+      .header-right { gap: 4px; flex-shrink: 0; }
+      .brand-text, .sync-label, .tab-full, .user-name, .io-btn, .kbd { display: none; }
+      .tab-short { display: inline; }
+      .search-box { flex: 1 1 100%; min-width: 0; order: -1; }
+      .search-box input { padding-right: 12px; }
+      .mobile-filter-btn { flex: 0 0 auto; }
+      .select-pill { flex: 1 1 auto; }
+      .bulk-group { width: 100%; }
+      .bulk-input { flex: 1; width: auto; }
+      .toolbar { padding: 10px; gap: 7px; }
+      .quick-pills { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100% + 10px); margin-right: -10px; padding-right: 10px; scrollbar-width: none; padding-bottom: 1px; }
+      .quick-pills::-webkit-scrollbar { display: none; }
+      .qpill { flex-shrink: 0; }
+      .version-grid { grid-template-columns: 1fr; }
+      .modal-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+      .modal-backdrop { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- On-Demand Large Details Modal (README / Releases & Cooldown / Notes) -->
+  <div class="modal-backdrop" id="details-modal" role="dialog" aria-modal="true" aria-labelledby="modal-repo-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <h2 class="modal-title" id="modal-repo-title"></h2>
+          <button type="button" class="btn ghost icon-only" id="btn-close-details" aria-label="Close details">✕</button>
+        </div>
+        <div class="card-tags" id="modal-repo-tags"></div>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="mtab" role="tab" id="mtab-releases" aria-selected="true">Releases &amp; Cooldown</button>
+        <button type="button" class="mtab" role="tab" id="mtab-readme" aria-selected="false">README</button>
+        <button type="button" class="mtab" role="tab" id="mtab-notes" aria-selected="false">Notes</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Searchable Manage Custom Tags Modal -->
+  <div class="modal-backdrop" id="manage-modal" role="dialog" aria-modal="true" aria-labelledby="manage-title">
+    <div class="modal-dialog narrow">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <h2 class="modal-title" id="manage-title">Manage custom tags</h2>
+          <button type="button" class="btn ghost icon-only" id="btn-close-manage" aria-label="Close dialog">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <input id="manage-search" class="input sm" placeholder="Search 64 custom tags..." aria-label="Search custom tags" />
+          <span class="denom" id="manage-count">64 tags</span>
+        </div>
+      </div>
+      <div class="modal-body" style="padding:8px 14px" id="manage-list"></div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">★</span>
+          <span class="brand-text">my-gitstars</span>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Workspace">
+          <button type="button" class="seg-btn" id="tab-stars" aria-pressed="true">
+            Stars <span class="seg-count" id="count-stars">12</span>
+          </button>
+          <button type="button" class="seg-btn" id="tab-tracking" aria-pressed="false">
+            <span class="tab-full">Release Tracking</span><span class="tab-short">Tracking</span> <span class="seg-count" id="count-tracking">6</span>
+          </button>
+        </div>
+
+        <div class="sync-group">
+          <button type="button" class="btn sm" id="btn-sync" aria-label="Sync stars">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span class="sync-label">Sync</span>
+          </button>
+          <span class="sync-meta" id="sync-meta">Last sync: Nov 30, 07:01</span>
+        </div>
+
+        <div class="header-stats" id="header-stats">
+          <span>Starred<strong>12</strong></span>
+          <span class="stat-ready">Upgrade ready<strong>4</strong></span>
+          <span class="stat-cool">Cooldown<strong>3</strong></span>
+          <span>Untagged<strong>0</strong></span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button type="button" class="btn ghost icon-only io-btn" aria-label="Export tags and notes as JSON" title="Export JSON">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button type="button" class="btn ghost icon-only io-btn" aria-label="Import tags and notes from JSON" title="Import JSON">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </button>
+        <button type="button" class="btn ghost icon-only" id="btn-theme" aria-label="Toggle theme" title="Toggle theme">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <div class="user-chip">
+          <span class="avatar">A</span>
+          <span class="user-name">alex</span>
+        </div>
+      </div>
+
+      <div class="sync-progress"><div class="sync-progress-fill" id="sync-bar"></div></div>
+    </header>
+
+    <!-- Body: 256px Faceted Sidebar + Full-Width Card Grid -->
+    <div class="body-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Filters">
+        <div class="sidebar-top">
+          <div class="sidebar-head">
+            <h2 class="sidebar-title">Filters</h2>
+            <button type="button" class="link-btn" id="btn-clear-sidebar" style="display:none">Clear all</button>
+          </div>
+          <div>
+            <div class="expr-row">
+              <input id="expr-input" class="input sm mono" placeholder="(react OR vue) NOT old" aria-label="Boolean filter expression" />
+              <button type="button" class="btn sm icon-only" id="btn-apply-expr" aria-label="Apply expression" style="width:30px;height:30px;flex-shrink:0">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              </button>
+            </div>
+            <div class="expr-hint" style="margin-top:4px">AND, OR, NOT and parentheses.</div>
+          </div>
+
+          <div class="sidebar-search-wrap">
+            <span class="sidebar-search-icon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </span>
+            <input id="tag-search" class="input sm sidebar-search-input" placeholder="Search 180+ tags & topics..." aria-label="Search tags and topics" />
+          </div>
+
+          <div class="sidebar-tools">
+            <button type="button" class="link-btn" id="btn-manage-tags">Manage custom tags (64)</button>
+          </div>
+        </div>
+
+        <div class="sidebar-scroll">
+          <div>
+            <div class="cat-header">
+              <button type="button" class="cat-toggle" data-cat="custom" aria-expanded="true">
+                <span class="chev">▾</span> Custom tags <span class="cat-badge" id="badge-custom">64</span>
+              </button>
+            </div>
+            <div class="cat-list" id="list-custom"></div>
+          </div>
+
+          <div>
+            <div class="cat-header">
+              <button type="button" class="cat-toggle" data-cat="lang" aria-expanded="true">
+                <span class="chev">▾</span> Languages <span class="cat-badge" id="badge-lang">16</span>
+              </button>
+            </div>
+            <div class="cat-list" id="list-lang"></div>
+          </div>
+
+          <div>
+            <div class="cat-header">
+              <button type="button" class="cat-toggle" data-cat="topic" aria-expanded="false">
+                <span class="chev">▸</span> Topics <span class="cat-badge" id="badge-topic">112</span>
+              </button>
+            </div>
+            <div class="cat-list" id="list-topic" style="display:none"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Full-Width Multi-Column Card Area -->
+      <main class="main-area">
+        <div class="toolbar">
+          <div class="toolbar-row-1">
+            <button type="button" class="btn sm mobile-filter-btn" id="btn-mobile-filters">Filters</button>
+
+            <div class="search-box">
+              <span class="search-box-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              </span>
+              <input id="search-input" class="input" type="search" placeholder="Search name, description or notes..." aria-label="Search repositories" />
+              <span class="kbd" aria-hidden="true">/</span>
+            </div>
+
+            <select id="sort-select" class="select-pill" aria-label="Sort repositories">
+              <option value="starred">Recently starred</option>
+              <option value="status">Release priority</option>
+              <option value="stars">Most stars</option>
+              <option value="name">Name A–Z</option>
+            </select>
+
+            <div class="bulk-group">
+              <input id="bulk-input" class="input bulk-input" placeholder="Tag 12 shown..." aria-label="Tag to apply to all shown repositories" />
+              <button type="button" class="btn primary" id="btn-bulk-add">+ Add to all</button>
+              <button type="button" class="btn" id="btn-bulk-rm">× Remove</button>
+            </div>
+          </div>
+
+          <div class="toolbar-row-2">
+            <div class="quick-pills" id="quick-pills"></div>
+            <div class="toolbar-right-meta">
+              <span class="denom" id="denom-label"><strong>12</strong> of <strong>12</strong> starred</span>
+              <div class="segmented" role="group" aria-label="View mode">
+                <button type="button" class="seg-btn" id="view-cards" aria-pressed="true" style="min-height:22px;padding:1px 9px;font-size:12px">Cards</button>
+                <button type="button" class="seg-btn" id="view-compact" aria-pressed="false" style="min-height:22px;padding:1px 9px;font-size:12px">Compact</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="active-strip" id="active-strip"></div>
+        </div>
+
+        <div class="grid-scroll" id="grid-scroll"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const EXTRA_CUSTOM = [
+      ["self-hosted", 48], ["version-tracking", 37], ["security", 34], ["infra", 29], ["cli", 27],
+      ["ai-agent", 24], ["networking", 21], ["observability", 19], ["docker", 18], ["postgres", 16],
+      ["rust", 15], ["proxy", 14], ["automation", 13], ["backup", 12], ["dns", 11], ["tls", 10],
+      ["monitoring", 10], ["auth", 9], ["oidc", 9], ["tailnet", 8], ["reverse-proxy", 8], ["vpn", 8],
+      ["macos", 8], ["terminal", 7], ["dotfiles", 7], ["markdown", 7], ["pkm", 6], ["search", 6],
+      ["vector-db", 6], ["llm-eval", 6], ["rag", 5], ["mcp", 5], ["prompt-eng", 5], ["media", 5],
+      ["photos", 5], ["homelab-core", 5], ["k8s", 4], ["terraform", 4], ["ansible", 4], ["ci-cd", 4],
+      ["git-tools", 4], ["diff", 4], ["benchmark", 3], ["profiling", 3], ["ebpf", 3], ["siem", 3],
+      ["dlp", 3], ["threat-intel", 3], ["sbom", 3], ["supply-chain", 3], ["wasm", 2], ["sqlite", 2],
+      ["duckdb", 2], ["parquet", 2], ["visualization", 2], ["typography", 2], ["css", 2], ["radix", 2],
+      ["vite", 2], ["react", 2], ["archive-candidate", 2], ["to-evaluate", 2], ["read-later", 1], ["deprecated", 1]
+    ];
+
+    const EXTRA_LANGS = [
+      ["Go", 245], ["TypeScript", 312], ["Rust", 198], ["Python", 184], ["Shell", 64],
+      ["C", 42], ["C++", 31], ["Zig", 22], ["Swift", 19], ["Java", 17],
+      ["Ruby", 14], ["Lua", 12], ["Nix", 11], ["HCL", 9], ["SQL", 8], ["Dockerfile", 7]
+    ].sort((a, b) => b[1] - a[1]);
+
+    const EXTRA_TOPICS = [
+      "reverse-proxy", "docker", "self-hosted", "ingress", "acme", "http3", "kubernetes", "tls",
+      "caddy", "https", "automation", "workflow", "webhooks", "ai", "postgresql", "spreadsheet",
+      "low-code", "photo-backup", "cli-tool", "regex", "ripgrep", "search", "package-manager",
+      "uv", "python-packaging", "wireguard", "mesh-vpn", "zero-trust", "networking", "prometheus",
+      "metrics", "monitoring", "alerting", "loki", "grafana", "logs", "observability", "backup",
+      "encryption", "deduplication", "go", "rust", "security", "oauth2", "oidc", "sso", "dns",
+      "traefik", "nginx", "envoy", "grpc", "graphql", "rest-api", "sqlite", "duckdb", "clickhouse",
+      "redis", "nats", "kafka", "restic", "borg", "zfs", "linux", "macos", "homebrew", "nix",
+      "dotfiles", "neovim", "tmux", "zsh", "fish", "terminal", "tui", "markdown", "static-site",
+      "vite", "react", "tailwindcss", "radix-ui", "accessibility", "wcag", "design-system", "dataviz",
+      "d3", "svg", "canvas", "webgl", "wasm", "webassembly", "compiler", "parser", "ast", "linter",
+      "formatter", "testing", "playwright", "ci", "github-actions", "containers", "oci", "sbom",
+      "sigstore", "supply-chain-security", "cve", "vulnerability", "audit", "siem", "soar",
+      "threat-hunting", "forensics", "mcp", "llm", "agents"
+    ];
+
+    const REPOS = {
+      stars: [
+        { id: "traefik/traefik", owner: "traefik", name: "traefik", desc: "Cloud native reverse proxy and ingress controller with automatic Let's Encrypt TLS, Docker label discovery, and dynamic middleware pipelines.", date: "Nov 19, 2026", customTags: ["version-tracking", "infra", "proxy", "reverse-proxy", "docker", "tls"], topics: ["ingress", "acme", "http3", "kubernetes", "load-balancer", "microservices", "letsencrypt", "cloud-native"], lang: "Go", stars: 53400, forks: 5200, status: "ready", statusText: "Upgrade ready", current: "v3.2.1", safe: { tag: "v3.3.2", age: 16, date: "2026-11-14" }, latest: { tag: "v3.4.0", age: 2, date: "2026-11-28" }, notes: "Edge reverse proxy node.", releases: [{ tag: "v3.4.0", date: "2026-11-28", badge: "Cooldown (2/7d)", body: ["Adds HTTP/3 connection coalescing.", "Inspect directly if urgent CVE fix is needed before day 7."] }, { tag: "v3.3.2", date: "2026-11-14", badge: "Safe (>=7d)", body: ["Fixes memory leak in Docker Swarm label watcher.", "Hardens TLS SNI fallback certificate matching."] }] },
+        { id: "caddyserver/caddy", owner: "caddyserver", name: "caddy", desc: "Fast HTTP/1-2-3 web server with automatic HTTPS.", date: "Nov 17, 2026", customTags: ["version-tracking", "infra", "proxy"], topics: ["caddy", "reverse-proxy", "https", "tls"], lang: "Go", stars: 61800, forks: 4100, status: "cooldown", statusText: "Cooldown 3/7d", current: "v2.9.0", safe: { tag: "v2.9.0", age: 29, date: "2026-11-01" }, latest: { tag: "v2.9.1", age: 3, date: "2026-11-27" }, notes: "Static gateway.", releases: [{ tag: "v2.9.1", date: "2026-11-27", badge: "Cooldown (3/7d)", body: ["Fixes reverse_proxy flush_interval on SSE streams."] }] },
+        { id: "n8n-io/n8n", owner: "n8n-io", name: "n8n", desc: "Fair-code workflow automation platform with native AI agent orchestration, 400+ built-in integrations, webhook triggers, queue mode backed by Redis and PostgreSQL, binary execution pruning, credential encryption, and full self-hosted Docker deployment support. Ideal for wiring release-tracking webhooks, automated daily digests, GitHub event pipelines, host health alerts, and internal ops glue without relying on closed SaaS plans or rigid vendor rate limits.", date: "Nov 14, 2026", customTags: ["version-tracking", "automation", "ai-agent", "self-hosted", "docker", "postgres", "homelab-core", "ci-cd", "mcp", "security", "infra"], topics: ["workflow", "webhooks", "ai", "low-code", "typescript", "automation-platform", "agents"], lang: "TypeScript", stars: 86200, forks: 18400, status: "ready", statusText: "Upgrade ready", current: "1.71.0", safe: { tag: "1.74.2", age: 11, date: "2026-11-19" }, latest: { tag: "1.75.0", age: 1, date: "2026-11-29" }, notes: "Workflow runner.", releases: [{ tag: "1.75.0", date: "2026-11-29", badge: "Cooldown (1/7d)", body: ["Streaming webhook response node."] }, { tag: "1.74.2", date: "2026-11-19", badge: "Safe (>=7d)", body: ["Fixes PostgreSQL execution pruning timeout."] }] },
+        { id: "sharkdp/fd", owner: "sharkdp", name: "fd", desc: "Simple, fast alternative to find.", date: "Nov 12, 2026", customTags: ["cli"], topics: ["terminal"], lang: "Rust", stars: 36400, forks: 810, status: "uptodate", statusText: "Up to date", current: "v10.2.0", safe: { tag: "v10.2.0", age: 62, date: "2026-09-29" }, latest: { tag: "v10.2.0", age: 62, date: "2026-09-29" }, notes: "", releases: [{ tag: "v10.2.0", date: "2026-09-29", badge: "Running / Safe", body: ["Up to date."] }] },
+        { id: "BurntSushi/ripgrep", owner: "BurntSushi", name: "ripgrep", desc: "Line-oriented regex search respecting gitignore.", date: "Nov 11, 2026", customTags: [], topics: ["cli-tool", "regex"], lang: "Rust", stars: 52100, forks: 2100, status: "uptodate", statusText: "Up to date", current: "14.1.1", safe: { tag: "14.1.1", age: 94, date: "2026-08-28" }, latest: { tag: "14.1.1", age: 94, date: "2026-08-28" }, notes: "", releases: [{ tag: "14.1.1", date: "2026-08-28", badge: "Running / Safe", body: ["Up to date."] }] },
+        { id: "immich-app/immich", owner: "immich-app", name: "immich", desc: "High performance self-hosted photo and video management with mobile background backup, facial recognition, and hardware transcoding.", date: "Nov 9, 2026", customTags: ["self-hosted", "media", "photos", "docker"], topics: ["photo-backup", "postgresql"], lang: "TypeScript", stars: 64100, forks: 3400, status: "risk", statusText: "Unpinned tag", current: "latest", safe: { tag: "v1.123.0", age: 14, date: "2026-11-16" }, latest: { tag: "v1.124.0", age: 2, date: "2026-11-28" }, notes: "Replace :latest with v1.123.0.", releases: [{ tag: "v1.123.0", date: "2026-11-16", badge: "Safe (>=7d)", body: ["Recommended pinned version."] }] },
+        { id: "astral-sh/uv", owner: "astral-sh", name: "uv", desc: "Extremely fast Python package and project manager written in Rust.", date: "Nov 7, 2026", customTags: ["cli", "rust"], topics: ["package-manager", "uv", "python-packaging"], lang: "Rust", stars: 47900, forks: 1300, status: "cooldown", statusText: "Cooldown 2/7d", current: "0.5.14", safe: { tag: "0.5.14", age: 12, date: "2026-11-18" }, latest: { tag: "0.5.15", age: 2, date: "2026-11-28" }, notes: "macOS Python toolchain.", releases: [{ tag: "0.5.15", date: "2026-11-28", badge: "Cooldown (2/7d)", body: ["Faster lockfile resolution."] }] },
+        { id: "nocodb/nocodb", owner: "nocodb", name: "nocodb", desc: "Open source Airtable alternative that connects directly to existing PostgreSQL, MySQL, or SQLite databases and turns tables into collaborative spreadsheets, kanban boards, and REST APIs.", date: "Nov 5, 2026", customTags: ["version-tracking", "postgres", "self-hosted", "homelab-core"], topics: ["postgresql", "spreadsheet", "low-code", "rest-api"], lang: "TypeScript", stars: 52800, forks: 3600, status: "uptodate", statusText: "Up to date", current: "0.260.2", safe: { tag: "0.260.2", age: 19, date: "2026-11-11" }, latest: { tag: "0.260.2", age: 19, date: "2026-11-11" }, notes: "Direct PostgreSQL inspector.", releases: [{ tag: "0.260.2", date: "2026-11-11", badge: "Running / Safe", body: ["Stable release."] }] },
+        { id: "tailscale/tailscale", owner: "tailscale", name: "tailscale", desc: "Zero-config WireGuard mesh VPN for connecting private servers, homelab hosts, and workstations with MagicDNS, ACL policies, and automatic NAT traversal.", date: "Nov 1, 2026", customTags: ["version-tracking", "infra", "vpn", "networking", "tailnet"], topics: ["wireguard", "mesh-vpn", "zero-trust", "dns"], lang: "Go", stars: 21700, forks: 1700, status: "ready", statusText: "Upgrade ready", current: "v1.76.6", safe: { tag: "v1.78.1", age: 10, date: "2026-11-20" }, latest: { tag: "v1.78.1", age: 10, date: "2026-11-20" }, notes: "Private mesh.", releases: [{ tag: "v1.78.1", date: "2026-11-20", badge: "Safe (>=7d)", body: ["DERP relay failover latency improvements."] }] },
+        { id: "prometheus/prometheus", owner: "prometheus", name: "prometheus", desc: "Monitoring system and time series database.", date: "Oct 28, 2026", customTags: ["monitoring", "infra"], topics: ["metrics"], lang: "Go", stars: 57200, forks: 9300, status: "uptodate", statusText: "Up to date", current: "v3.0.1", safe: { tag: "v3.0.1", age: 15, date: "2026-11-15" }, latest: { tag: "v3.0.1", age: 15, date: "2026-11-15" }, notes: "", releases: [{ tag: "v3.0.1", date: "2026-11-15", badge: "Running / Safe", body: ["Stable release."] }] },
+        { id: "grafana/loki", owner: "grafana", name: "loki", desc: "Horizontally-scalable, highly-available log aggregation system inspired by Prometheus.", date: "Oct 25, 2026", customTags: ["monitoring", "observability"], topics: ["loki", "grafana", "logs"], lang: "Go", stars: 24500, forks: 3600, status: "cooldown", statusText: "Cooldown 4/7d", current: "v3.2.1", safe: { tag: "v3.2.1", age: 32, date: "2026-10-29" }, latest: { tag: "v3.3.0", age: 4, date: "2026-11-26" }, notes: "", releases: [{ tag: "v3.3.0", date: "2026-11-26", badge: "Cooldown (4/7d)", body: ["Structured metadata query speedups."] }] },
+        { id: "restic/restic", owner: "restic", name: "restic", desc: "Fast, secure, efficient backup program with content-defined deduplication, snapshots, and end-to-end encryption.", date: "Oct 20, 2026", customTags: ["backup", "cli", "infra"], topics: ["encryption", "deduplication", "go"], lang: "Go", stars: 27400, forks: 1500, status: "ready", statusText: "Upgrade ready", current: "v0.17.1", safe: { tag: "v0.17.3", age: 18, date: "2026-11-12" }, latest: { tag: "v0.17.3", age: 18, date: "2026-11-12" }, notes: "", releases: [{ tag: "v0.17.3", date: "2026-11-12", badge: "Safe (>=7d)", body: ["Faster prune on S3-compatible backends."] }] }
+      ],
+      tracking: [
+        { id: "traefik/traefik", owner: "traefik", name: "traefik", source: "compose-edge", desc: "Programmatically registered from host software inventory (no GitHub star required). Tracks ingress proxy releases against the 7-day cooldown window.", date: "Checked 2h ago", customTags: ["infra", "proxy"], topics: ["reverse-proxy", "docker"], lang: "Go", stars: 53400, forks: 5200, status: "ready", statusText: "Upgrade ready", current: "3.2.1", safe: { tag: "v3.3.2", age: 16, date: "2026-11-14" }, latest: { tag: "v3.4.0", age: 2, date: "2026-11-28" }, notes: "Synced via POST /api/tracking/repos/sync.", releases: [{ tag: "v3.4.0", date: "2026-11-28", badge: "Cooldown (2/7d)", body: ["Waiting 5d in 7-day cooldown."] }, { tag: "v3.3.2", date: "2026-11-14", badge: "Safe (>=7d)", body: ["Recommended safe upgrade target."] }] },
+        { id: "immich-app/immich", owner: "immich-app", name: "immich", source: "compose-media", desc: "Container image uses unpinned :latest tag — pin to matured release v1.123.0.", date: "Checked 2h ago", customTags: ["media", "self-hosted"], topics: ["photo-backup", "docker"], lang: "TypeScript", stars: 64100, forks: 3400, status: "risk", statusText: "Unpinned tag", current: "latest", safe: { tag: "v1.123.0", age: 14, date: "2026-11-16" }, latest: { tag: "v1.124.0", age: 2, date: "2026-11-28" }, notes: "latest_tag_risk flagged by releasePolicy.", releases: [{ tag: "v1.123.0", date: "2026-11-16", badge: "Safe (>=7d)", body: ["Recommended pinned version."] }] },
+        { id: "caddyserver/caddy", owner: "caddyserver", name: "caddy", source: "compose-edge", desc: "New release v2.9.1 published 3 days ago — waiting 4 more days in 7-day cooldown.", date: "Checked 2h ago", customTags: ["infra", "proxy"], topics: ["caddy", "tls"], lang: "Go", stars: 61800, forks: 4100, status: "cooldown", statusText: "Cooldown 3/7d", current: "2.9.0", safe: { tag: "v2.9.0", age: 29, date: "2026-11-01" }, latest: { tag: "v2.9.1", age: 3, date: "2026-11-27" }, notes: "", releases: [{ tag: "v2.9.1", date: "2026-11-27", badge: "Cooldown (3/7d)", body: ["Fixes reverse_proxy flush_interval on SSE streams."] }] },
+        { id: "n8n-io/n8n", owner: "n8n-io", name: "n8n", source: "compose-ops", desc: "Safe version 1.74.2 cleared 7-day cooldown (11d old); 1.75.0 still cooling down. Synced automatically from ops compose inventory with full release metadata preserved for manual CVE checks.", date: "Checked 2h ago", customTags: ["automation", "ai-agent", "postgres"], topics: ["webhooks", "workflow"], lang: "TypeScript", stars: 86200, forks: 18400, status: "ready", statusText: "Upgrade ready", current: "1.71.0", safe: { tag: "1.74.2", age: 11, date: "2026-11-19" }, latest: { tag: "1.75.0", age: 1, date: "2026-11-29" }, notes: "", releases: [{ tag: "1.74.2", date: "2026-11-19", badge: "Safe (>=7d)", body: ["PostgreSQL execution pruning fix."] }] },
+        { id: "prometheus/node_exporter", owner: "prometheus", name: "node_exporter", source: "ansible-hosts", desc: "Not starred on GitHub — tracked solely for fleet monitoring.", date: "Checked 2h ago", customTags: ["monitoring"], topics: ["metrics"], lang: "Go", stars: 11400, forks: 2400, status: "uptodate", statusText: "Up to date", current: "1.8.2", safe: { tag: "v1.8.2", age: 48, date: "2026-10-13" }, latest: { tag: "v1.8.2", age: 48, date: "2026-10-13" }, notes: "Semver normalization matches 1.8.2 == v1.8.2.", releases: [{ tag: "v1.8.2", date: "2026-10-13", badge: "Running / Safe", body: ["Up to date."] }] },
+        { id: "grafana/loki", owner: "grafana", name: "loki", source: "compose-ops", desc: "Not starred on GitHub — tracked via inventory sync.", date: "Checked 2h ago", customTags: ["monitoring"], topics: ["loki", "logs"], lang: "Go", stars: 24500, forks: 3600, status: "cooldown", statusText: "Cooldown 4/7d", current: "3.2.1", safe: { tag: "v3.2.1", age: 32, date: "2026-10-29" }, latest: { tag: "v3.3.0", age: 4, date: "2026-11-26" }, notes: "", releases: [{ tag: "v3.3.0", date: "2026-11-26", badge: "Cooldown (4/7d)", body: ["Structured metadata query speedups."] }] }
+      ]
+    };
+
+    const STATUS_ORDER = { risk: 0, ready: 1, cooldown: 2, uptodate: 3 };
+    const state = {
+      tab: "stars",
+      view: "cards",
+      q: "",
+      tagSearch: "",
+      sort: "starred",
+      quick: new Set(),
+      tags: new Set(),
+      collapsed: { custom: false, lang: false, topic: true },
+      expanded: { custom: false, lang: false, topic: false },
+      expandedCardTopics: new Set(),
+      expandedCardTags: new Set(),
+      expandedCardDescs: new Set(),
+      modalRepoId: null,
+      modalTab: "releases",
+      manageOpen: false,
+      manageQuery: ""
+    };
+
+    const measuredHeights = new Map();
+    let lastColumnCount = 0;
+    let lastOrderSig = "";
+    let lastColumnAssignment = new Map();
+
+    const $ = (id) => document.getElementById(id);
+    const fmtNum = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n));
+
+    function activeList() { return REPOS[state.tab]; }
+
+    function filteredRepos() {
+      const q = state.q.trim().toLowerCase();
+      return activeList().filter((r) => {
+        if (state.quick.has("ready") && r.status !== "ready") return false;
+        if (state.quick.has("cooldown") && r.status !== "cooldown") return false;
+        if (state.quick.has("risk") && r.status !== "risk") return false;
+        if (state.quick.has("untagged") && r.customTags.length > 0) return false;
+        const allTags = new Set([...r.customTags, ...r.topics, r.lang].map((x) => x.toLowerCase()));
+        for (const t of state.tags) if (!allTags.has(t.toLowerCase())) return false;
+        if (q) {
+          const hay = `${r.id} ${r.desc} ${r.notes} ${r.source || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (state.sort === "stars") return b.stars - a.stars;
+        if (state.sort === "name") return a.id.localeCompare(b.id);
+        if (state.sort === "status") return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.stars - a.stars;
+        return 0;
+      });
+    }
+
+    function renderSidebar() {
+      const q = state.tagSearch.trim().toLowerCase();
+
+      function drawGroup(listId, catKey, items, limit, badgeId) {
+        const filtered = q ? items.filter(([name]) => name.toLowerCase().includes(q)) : items;
+        $(badgeId).textContent = String(items.length);
+        const pinned = filtered.filter(([name]) => state.tags.has(name));
+        const ordered = [...pinned, ...filtered.filter(([name]) => !state.tags.has(name))];
+        const showAll = state.expanded[catKey] || q.length > 0;
+        const visible = showAll ? ordered.slice(0, 30) : ordered.slice(0, Math.max(limit, pinned.length));
+
+        const el = $(listId);
+        const groupWrap = el.parentElement;
+        if (q && filtered.length === 0) {
+          groupWrap.style.display = "none";
+          return;
+        }
+        groupWrap.style.display = "";
+        $(badgeId).textContent = q ? `${filtered.length}/${items.length}` : String(items.length);
+        const isClosed = q ? false : state.collapsed[catKey];
+        el.style.display = isClosed ? "none" : "flex";
+        const btn = document.querySelector(`[data-cat="${catKey}"]`);
+        btn.setAttribute("aria-expanded", String(!isClosed));
+        btn.querySelector(".chev").textContent = isClosed ? "▸" : "▾";
+
+        el.innerHTML = visible.map(([name, count]) => `
+          <button type="button" class="facet-row" data-facet="${name}" aria-pressed="${state.tags.has(name)}">
+            <span class="facet-name">${name}</span>
+            <span class="facet-count">${count}</span>
+          </button>
+        `).join("") + (ordered.length > visible.length ? `
+          <button type="button" class="more-btn" data-more="${catKey}">Show all ${ordered.length}…</button>
+        ` : (state.expanded[catKey] && !q ? `
+          <button type="button" class="more-btn" data-more="${catKey}">Show top ${limit}</button>
+        ` : ""));
+
+        el.querySelectorAll("[data-facet]").forEach((b) => {
+          b.onclick = () => {
+            const name = b.dataset.facet;
+            state.tags.has(name) ? state.tags.delete(name) : state.tags.add(name);
+            render();
+          };
+        });
+        const more = el.querySelector("[data-more]");
+        if (more) more.onclick = () => { state.expanded[catKey] = !state.expanded[catKey]; renderSidebar(); };
+      }
+
+      drawGroup("list-custom", "custom", EXTRA_CUSTOM, 10, "badge-custom");
+      drawGroup("list-lang", "lang", EXTRA_LANGS, 6, "badge-lang");
+      drawGroup("list-topic", "topic", EXTRA_TOPICS.map((t, i) => [t, Math.max(2, 42 - i)]), 8, "badge-topic");
+
+      $("btn-clear-sidebar").style.display = (state.tags.size || state.quick.size || state.q) ? "inline-flex" : "none";
+    }
+
+    function renderToolbar(items) {
+      const ds = activeList();
+      const scope = state.tab === "stars" ? "starred" : "tracked";
+      $("denom-label").innerHTML = `<strong>${items.length}</strong> of <strong>${ds.length}</strong> ${scope}`;
+      $("bulk-input").placeholder = `Tag ${items.length} shown...`;
+
+      const pills = state.tab === "tracking"
+        ? [
+            { key: "ready", label: "Upgrade ready", dot: "ready" },
+            { key: "cooldown", label: "In 7d cooldown", dot: "cooldown" },
+            { key: "risk", label: "Unpinned tag", dot: "risk" },
+            { key: "untagged", label: "Untagged" }
+          ]
+        : [
+            { key: "ready", label: "Upgrade ready", dot: "ready" },
+            { key: "cooldown", label: "In 7d cooldown", dot: "cooldown" },
+            { key: "risk", label: "Unpinned tag", dot: "risk" },
+            { key: "untagged", label: "Untagged" },
+            { key: "archived", label: "Archived" },
+            { key: "forks", label: "Forks" },
+            { key: "unstarred", label: "Unstarred" }
+          ];
+      $("quick-pills").innerHTML = pills.map((p) => `
+        <button type="button" class="qpill" data-q="${p.key}" aria-pressed="${state.quick.has(p.key)}">
+          ${p.dot ? `<span class="dot ${p.dot}"></span>` : ""}${p.label}
+        </button>
+      `).join("");
+      $("quick-pills").querySelectorAll("button").forEach((b) => {
+        b.onclick = () => {
+          const k = b.dataset.q;
+          state.quick.has(k) ? state.quick.delete(k) : state.quick.add(k);
+          render();
+        };
+      });
+
+      const active = Array.from(state.tags);
+      const strip = $("active-strip");
+      strip.classList.toggle("visible", active.length > 0);
+      strip.innerHTML = (active.length ? `<span style="font-size:11.5px;color:var(--ink-muted)">Active tags:</span>` : "") +
+        active.slice(0, 5).map((t) => `<button type="button" class="active-chip" data-rm="${t}">${t} ×</button>`).join("") +
+        (active.length > 5 ? `<button type="button" class="link-btn" id="btn-clear-active">+${active.length - 5} more · Clear all</button>` : (active.length > 1 ? `<button type="button" class="link-btn" id="btn-clear-active">Clear all</button>` : ""));
+
+      strip.querySelectorAll("[data-rm]").forEach((b) => {
+        b.onclick = () => { state.tags.delete(b.dataset.rm); render(); };
+      });
+      const ca = $("btn-clear-active");
+      if (ca) ca.onclick = clearAll;
+    }
+
+    function versionBadgeText(r) {
+      if (r.status === "ready") return `${r.current}→${r.safe.tag}`;
+      if (r.status === "cooldown") return `${r.current}·${r.latest.tag}`;
+      if (r.status === "risk") return `${r.current}→${r.safe.tag}`;
+      return r.current;
+    }
+
+    function renderHeaderStats() {
+      const ds = REPOS.stars;
+      const ready = ds.filter((r) => r.status === "ready").length;
+      const cool = ds.filter((r) => r.status === "cooldown").length;
+      const untagged = ds.filter((r) => r.customTags.length === 0).length;
+      $("header-stats").innerHTML = `
+        <span>Starred<strong>${ds.length}</strong></span>
+        <span class="stat-ready">Upgrade ready<strong>${ready}</strong></span>
+        <span class="stat-cool">Cooldown<strong>${cool}</strong></span>
+        <span>Untagged<strong>${untagged}</strong></span>
+      `;
+    }
+
+    function getMasonryColCount(container) {
+      const pad = window.innerWidth <= 759 ? 20 : 32;
+      const fallbackW = window.innerWidth - (window.innerWidth >= 1024 ? 256 : 0);
+      const avail = Math.max(280, (container.clientWidth || fallbackW) - pad);
+      return Math.max(1, Math.floor((avail + 14) / (316 + 14)));
+    }
+
+    function estimateCardHeight(r) {
+      const key = `${state.tab}:${r.id}:${state.expandedCardDescs.has(r.id)}:${state.expandedCardTags.has(r.id)}:${state.expandedCardTopics.has(r.id)}`;
+      if (measuredHeights.has(key)) return measuredHeights.get(key);
+      const isLong = r.desc.length > 260;
+      const lines = Math.min(state.expandedCardDescs.has(r.id) ? 20 : 6, Math.max(1, Math.ceil(r.desc.length / 44)));
+      const visTags = state.expandedCardTags.has(r.id) ? r.customTags.length : Math.min(8, r.customTags.length);
+      const visTopics = state.expandedCardTopics.has(r.id) ? r.topics.length : Math.min(4, r.topics.length);
+      const tagRows = Math.max(1, Math.ceil((visTags + visTopics + 1) / 3.8));
+      return 92 + lines * 19.5 + (isLong ? 20 : 0) + tagRows * 28;
+    }
+
+    function buildCardHTML(r) {
+      const descIsLong = r.desc.length > 340;
+      const descExp = state.expandedCardDescs.has(r.id);
+
+      const orderedCustom = [
+        ...r.customTags.filter((t) => state.tags.has(t)),
+        ...r.customTags.filter((t) => !state.tags.has(t))
+      ];
+      const tagsExp = state.expandedCardTags.has(r.id);
+      const shownCustom = tagsExp ? orderedCustom : orderedCustom.slice(0, Math.max(8, orderedCustom.filter((t) => state.tags.has(t)).length));
+      const hiddenCustom = Math.max(0, orderedCustom.length - shownCustom.length);
+
+      const cleanTopics = r.topics.filter((t) => !r.customTags.includes(t));
+      const orderedTopics = [
+        ...cleanTopics.filter((t) => state.tags.has(t)),
+        ...cleanTopics.filter((t) => !state.tags.has(t))
+      ];
+      const topicsExp = state.expandedCardTopics.has(r.id);
+      const shownTopics = topicsExp ? orderedTopics : orderedTopics.slice(0, Math.max(4, orderedTopics.filter((t) => state.tags.has(t)).length));
+      const hiddenTopics = Math.max(0, orderedTopics.length - shownTopics.length);
+      const hasMetaBadges = r.status !== "uptodate" || !!r.source;
+
+      return `
+        <article class="repo-card" data-repo-card="${r.id}">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="card-top">
+              <div class="card-title-wrap">
+                <a class="card-title" href="https://github.com/${r.id}" target="_blank" rel="noopener noreferrer"><span class="card-owner">${r.owner}/</span>${r.name}</a>
+              </div>
+              <span class="card-date">${r.date}</span>
+            </div>
+
+            ${hasMetaBadges ? `
+              <div class="card-meta-badges">
+                ${r.status !== "uptodate" ? `<span class="status-pill ${r.status}"><span class="dot ${r.status}"></span>${r.statusText}</span>` : ""}
+                ${r.source ? `<span class="source-pill">${r.source}</span>` : ""}
+              </div>
+            ` : ""}
+
+            <p class="card-desc ${descIsLong && !descExp ? "clamped" : ""}">${r.desc}</p>
+            ${descIsLong ? `<button type="button" class="desc-toggle-btn" data-toggle-desc="${r.id}">${descExp ? "Show less" : "Show more"}</button>` : ""}
+
+            <div class="card-tags">
+              ${shownCustom.map((t) => `
+                <span class="ctag ${state.tags.has(t) ? "active-match" : ""}">
+                  <button type="button" class="ctag-btn" data-toggle-tag="${t}" title="Filter by ${t}">${t}</button>
+                  <button type="button" class="ctag-x" data-rm-card="${r.id}|${t}" aria-label="Remove ${t}">×</button>
+                </span>
+              `).join("")}
+              ${hiddenCustom > 0 ? `<button type="button" class="more-pill" data-exp-tags="${r.id}">+${hiddenCustom} tags</button>` : (tagsExp && orderedCustom.length > 8 ? `<button type="button" class="more-pill" data-exp-tags="${r.id}">Fewer tags</button>` : "")}
+              ${shownTopics.map((tp) => `
+                <button type="button" class="gtopic ${state.tags.has(tp) ? "active-match" : ""}" data-toggle-tag="${tp}" title="Filter by topic ${tp}">${tp}</button>
+              `).join("")}
+              ${hiddenTopics > 0 ? `<button type="button" class="more-pill" data-exp-topics="${r.id}">+${hiddenTopics}</button>` : (topicsExp && orderedTopics.length > 4 ? `<button type="button" class="more-pill" data-exp-topics="${r.id}">Fewer</button>` : "")}
+              <button type="button" class="inline-add-btn" data-open="${r.id}" title="Add custom tag" aria-label="Add custom tag to ${r.id}">+</button>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            <div class="footer-left">
+              <span class="metric">★ ${fmtNum(r.stars)}</span>
+              <span class="metric">⑂ ${fmtNum(r.forks)}</span>
+              <span class="ver-pill ${r.status !== "uptodate" ? r.status : ""}" title="${versionBadgeText(r)}">${versionBadgeText(r)}</span>
+            </div>
+            <div class="footer-right">
+              <span class="lang-pill">${r.lang}</span>
+              <button type="button" class="details-btn" data-open="${r.id}">Details</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderGrid(items, opts = {}) {
+      const container = $("grid-scroll");
+      if (items.length === 0) {
+        container.innerHTML = `<div style="text-align:center;padding:64px 20px;color:var(--ink-secondary)">No repositories match the current filters. <div style="margin-top:12px"><button type="button" class="btn" id="btn-empty-reset">Clear filters</button></div></div>`;
+        $("btn-empty-reset").onclick = clearAll;
+        return;
+      }
+
+      if (state.view === "compact") {
+        container.innerHTML = `<div class="compact-table">${items.map((r) => `
+          <div class="compact-row">
+            <div style="min-width:0">
+              <a class="card-title" href="https://github.com/${r.id}" target="_blank" rel="noopener noreferrer"><span class="card-owner">${r.owner}/</span>${r.name}</a>
+              ${r.source ? `<span class="source-pill">${r.source}</span>` : ""}
+              <div style="font-size:12px;color:var(--ink-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.desc}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">${r.customTags.slice(0, 3).map((t) => `<span class="ctag" style="padding:0 7px">${t}</span>`).join("")}</div>
+            <div class="tabular" style="text-align:right;font-size:12px;color:var(--ink-secondary)">★ ${fmtNum(r.stars)}<div style="font-size:11px;color:var(--ink-muted)">${r.lang}</div></div>
+            <div style="text-align:right">
+              ${r.status !== "uptodate" ? `<span class="status-pill ${r.status}"><span class="dot ${r.status}"></span>${r.statusText}</span>` : `<span class="ver-pill">${r.current}</span>`}
+            </div>
+            <div style="text-align:right"><button type="button" class="details-btn" data-open="${r.id}">Details</button></div>
+          </div>
+        `).join("")}</div>`;
+      } else {
+        const numCols = getMasonryColCount(container);
+        const orderSig = `${state.tab}|${items.map((r) => r.id).join(",")}`;
+        const keepInPlace = opts.inPlace && numCols === lastColumnCount && orderSig === lastOrderSig;
+        const columns = Array.from({ length: numCols }, () => []);
+
+        if (keepInPlace) {
+          for (const r of items) {
+            const col = Math.min(numCols - 1, lastColumnAssignment.get(r.id) ?? 0);
+            columns[col].push(r);
+          }
+        } else {
+          const colHeights = Array(numCols).fill(0);
+          const nextAssign = new Map();
+          for (const r of items) {
+            let best = 0;
+            for (let c = 1; c < numCols; c++) {
+              if (colHeights[c] < colHeights[best]) best = c;
+            }
+            columns[best].push(r);
+            nextAssign.set(r.id, best);
+            colHeights[best] += estimateCardHeight(r) + 14;
+          }
+          lastColumnCount = numCols;
+          lastOrderSig = orderSig;
+          lastColumnAssignment = nextAssign;
+        }
+
+        container.innerHTML = `<div class="masonry-board" data-cols="${numCols}">${columns.map((col, idx) => `
+          <div class="masonry-col" data-col="${idx}">${col.map(buildCardHTML).join("")}</div>
+        `).join("")}</div>`;
+
+        // Record actual measured DOM heights and run one silent rebalance pass on fresh layout if needed.
+        let needRebalance = false;
+        container.querySelectorAll("[data-repo-card]").forEach((el) => {
+          const id = el.dataset.repoCard;
+          const key = `${state.tab}:${id}:${state.expandedCardDescs.has(id)}:${state.expandedCardTags.has(id)}:${state.expandedCardTopics.has(id)}`;
+          const h = el.offsetHeight;
+          const prev = measuredHeights.get(key);
+          if (prev === undefined || Math.abs(prev - h) > 16) needRebalance = true;
+          measuredHeights.set(key, h);
+        });
+        if (!keepInPlace && !opts.rebalanced && numCols > 1 && needRebalance) {
+          renderGrid(items, { rebalanced: true });
+          return;
+        }
+      }
+
+      container.querySelectorAll("[data-toggle-tag]").forEach((b) => {
+        b.onclick = () => {
+          const t = b.dataset.toggleTag;
+          state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
+          render();
+        };
+      });
+      container.querySelectorAll("[data-rm-card]").forEach((b) => {
+        b.onclick = () => {
+          const [rid, tag] = b.dataset.rmCard.split("|");
+          const repo = activeList().find((r) => r.id === rid);
+          if (repo) repo.customTags = repo.customTags.filter((t) => t !== tag);
+          render({ inPlace: true });
+        };
+      });
+      container.querySelectorAll("[data-exp-tags]").forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.expTags;
+          state.expandedCardTags.has(id) ? state.expandedCardTags.delete(id) : state.expandedCardTags.add(id);
+          render({ inPlace: true });
+        };
+      });
+      container.querySelectorAll("[data-exp-topics]").forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.expTopics;
+          state.expandedCardTopics.has(id) ? state.expandedCardTopics.delete(id) : state.expandedCardTopics.add(id);
+          render({ inPlace: true });
+        };
+      });
+      container.querySelectorAll("[data-toggle-desc]").forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.toggleDesc;
+          state.expandedCardDescs.has(id) ? state.expandedCardDescs.delete(id) : state.expandedCardDescs.add(id);
+          render({ inPlace: true });
+        };
+      });
+      container.querySelectorAll("[data-open]").forEach((b) => {
+        b.onclick = () => { state.modalRepoId = b.dataset.open; renderModal(); };
+      });
+    }
+
+    function renderModal() {
+      const modal = $("details-modal");
+      const repo = activeList().find((r) => r.id === state.modalRepoId);
+      modal.classList.toggle("open", !!repo);
+      if (!repo) return;
+
+      $("modal-repo-title").innerHTML = `
+        <a href="https://github.com/${repo.id}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">${repo.id}</a>
+        ${repo.status !== "uptodate" ? `<span class="status-pill ${repo.status}"><span class="dot ${repo.status}"></span>${repo.statusText}</span>` : ""}
+      `;
+      $("modal-repo-tags").innerHTML = repo.customTags.map((t) => `<span class="ctag">${t}<button type="button" class="ctag-x">×</button></span>`).join("") +
+        `<button type="button" class="btn sm" style="height:24px;margin-left:auto">+ Add tag</button>`;
+
+      ["releases", "readme", "notes"].forEach((t) => {
+        $("mtab-" + t).setAttribute("aria-selected", String(state.modalTab === t));
+      });
+
+      const body = $("modal-body");
+      if (state.modalTab === "releases") {
+        const callout = repo.status === "ready"
+          ? `<div class="cooldown-callout ready"><span><strong>${repo.safe.tag}</strong> cleared the 7-day supply-chain cooldown (${repo.safe.age}d old). Recommended safe upgrade.</span><button type="button" class="btn sm">Copy changelog</button></div>`
+          : repo.status === "cooldown"
+          ? `<div class="cooldown-callout cooldown"><span><strong>${repo.latest.tag}</strong> shipped ${repo.latest.age}d ago (waiting ${7 - repo.latest.age}d). Inspect notes below if patching a critical CVE.</span><button type="button" class="btn sm">Copy changelog</button></div>`
+          : repo.status === "risk"
+          ? `<div class="cooldown-callout risk"><span>Currently using unpinned <strong>${repo.current}</strong> tag. Pin to matured release <strong>${repo.safe.tag}</strong>.</span></div>`
+          : "";
+
+        body.innerHTML = `
+          <div class="version-grid">
+            <div class="v-tile"><span class="v-label">Running</span><span class="v-val">${repo.current}</span><span class="v-sub">${repo.source || "Selected in my-gitstars"}</span></div>
+            <div class="v-tile"><span class="v-label">Safe (&gt;= 7d)</span><span class="v-val">${repo.safe.tag}</span><span class="v-sub">${repo.safe.age}d old · ${repo.safe.date}</span></div>
+            <div class="v-tile"><span class="v-label">Latest Stable</span><span class="v-val">${repo.latest.tag}</span><span class="v-sub">${repo.latest.age}d old · ${repo.latest.date}</span></div>
+          </div>
+          ${callout}
+          ${repo.releases.map((rel) => `
+            <div class="release-card">
+              <div class="release-head">
+                <strong class="mono" style="font-size:14px">${rel.tag}</strong>
+                <span class="release-badge">${rel.badge} · ${rel.date}</span>
+              </div>
+              <ul>${rel.body.map((b) => `<li>${b}</li>`).join("")}</ul>
+            </div>
+          `).join("")}
+        `;
+      } else if (state.modalTab === "readme") {
+        body.innerHTML = `<div style="max-width:72ch;line-height:1.7"><h3 style="margin-top:0">${repo.name}</h3><p style="color:var(--ink-secondary)">${repo.desc}</p><p style="color:var(--ink-secondary)">Sanitized Markdown README resolved against the repository's real default branch.</p></div>`;
+      } else {
+        body.innerHTML = `<textarea class="input mono" style="height:220px;border-radius:10px;padding:12px;resize:vertical">${repo.notes || ""}</textarea><div style="display:flex;justify-content:flex-end;margin-top:10px"><button type="button" class="btn primary">Save note</button></div>`;
+      }
+    }
+
+    function renderManage() {
+      const m = $("manage-modal");
+      m.classList.toggle("open", state.manageOpen);
+      if (!state.manageOpen) return;
+      const q = state.manageQuery.trim().toLowerCase();
+      const rows = q ? EXTRA_CUSTOM.filter(([t]) => t.includes(q)) : EXTRA_CUSTOM;
+      $("manage-count").textContent = `${rows.length} of ${EXTRA_CUSTOM.length} tags`;
+      $("manage-list").innerHTML = rows.map(([t, c]) => `
+        <div class="manage-row">
+          <span style="display:flex;align-items:center;gap:8px"><span class="ctag" style="padding:1px 9px">${t}</span><span class="facet-count">${c} repos</span></span>
+          <span style="display:flex;gap:4px">
+            <button type="button" class="btn sm ghost">Rename / Merge</button>
+            <button type="button" class="btn sm danger-ghost">Delete</button>
+          </span>
+        </div>
+      `).join("");
+    }
+
+    function clearAll() {
+      state.q = "";
+      state.quick.clear();
+      state.tags.clear();
+      $("search-input").value = "";
+      render();
+    }
+
+    function render(opts = {}) {
+      $("tab-stars").setAttribute("aria-pressed", String(state.tab === "stars"));
+      $("tab-tracking").setAttribute("aria-pressed", String(state.tab === "tracking"));
+      $("view-cards").setAttribute("aria-pressed", String(state.view === "cards"));
+      $("view-compact").setAttribute("aria-pressed", String(state.view === "compact"));
+      renderHeaderStats();
+      renderSidebar();
+      const items = filteredRepos();
+      renderToolbar(items);
+      renderGrid(items, opts);
+      renderModal();
+      renderManage();
+    }
+
+    $("tab-stars").onclick = () => { state.tab = "stars"; state.modalRepoId = null; render(); };
+    $("tab-tracking").onclick = () => { state.tab = "tracking"; state.modalRepoId = null; render(); };
+    $("view-cards").onclick = () => { state.view = "cards"; render(); };
+    $("view-compact").onclick = () => { state.view = "compact"; render(); };
+    $("sort-select").onchange = (e) => { state.sort = e.target.value; render(); };
+    $("search-input").oninput = (e) => { state.q = e.target.value; render(); };
+    $("tag-search").oninput = (e) => { state.tagSearch = e.target.value; renderSidebar(); };
+    $("btn-clear-sidebar").onclick = clearAll;
+    $("btn-theme").onclick = () => document.documentElement.classList.toggle("dark");
+    $("btn-close-details").onclick = () => { state.modalRepoId = null; renderModal(); };
+    $("details-modal").onclick = (e) => { if (e.target === $("details-modal")) { state.modalRepoId = null; renderModal(); } };
+    ["releases", "readme", "notes"].forEach((t) => { $("mtab-" + t).onclick = () => { state.modalTab = t; renderModal(); }; });
+    $("btn-manage-tags").onclick = () => { state.manageOpen = true; renderManage(); $("manage-search").focus(); };
+    $("btn-close-manage").onclick = () => { state.manageOpen = false; renderManage(); };
+    $("manage-search").oninput = (e) => { state.manageQuery = e.target.value; renderManage(); };
+    $("manage-modal").onclick = (e) => { if (e.target === $("manage-modal")) { state.manageOpen = false; renderManage(); } };
+
+    document.querySelectorAll("[data-cat]").forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.dataset.cat;
+        state.collapsed[k] = !state.collapsed[k];
+        renderSidebar();
+      };
+    });
+
+    $("btn-mobile-filters").onclick = () => {
+      const open = $("sidebar").classList.toggle("open");
+      $("scrim").classList.toggle("visible", open);
+    };
+    $("scrim").onclick = () => {
+      $("sidebar").classList.remove("open");
+      $("scrim").classList.remove("visible");
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        state.modalRepoId = null;
+        state.manageOpen = false;
+        $("sidebar").classList.remove("open");
+        $("scrim").classList.remove("visible");
+        renderModal();
+        renderManage();
+      }
+    });
+
+    let resizeRaf = 0;
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => {
+        cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          const cols = getMasonryColCount($("grid-scroll"));
+          if (cols !== lastColumnCount && state.view === "cards") {
+            measuredHeights.clear();
+            renderGrid(filteredRepos());
+          }
+        });
+      }).observe($("grid-scroll"));
+    }
+
+    render();
+  </script>
+</body>
+</html>

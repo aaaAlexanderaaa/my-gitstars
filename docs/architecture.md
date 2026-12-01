@@ -207,7 +207,7 @@ if (currentStarIds.length === 0) { /* count existing rows, warn, skip */ }
 An empty list is far more often a transient GitHub response than a user un-starring
 everything — and `Op.notIn: []` is *silently dropped* by Sequelize, which would have
 turned the sweep into an unscoped "mark everything unfollowed". The sync reports this in
-`SyncStatus.error` rather than pretending it succeeded quietly.
+`SyncStatus.error` so the skipped sweep stays visible in the UI and logs.
 
 ## Release tracking
 

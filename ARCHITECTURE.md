@@ -1,48 +1,78 @@
 ---
 id: system.root
 name: "my-gitstars"
-one_liner: "Self-hosted GitHub stars manager and release tracker served by one Express API, PostgreSQL database, and statically exported Next.js UI."
+one_liner: "Single-container, self-hosted GitHub stars workbench and authoritative open-source release tracker backed by Express, PostgreSQL, and a statically exported Next.js UI."
 stage: usable
 ---
 
 # Architecture Overview
 
-This file gives the five-part architectural map of `my-gitstars`. For detailed backend implementation rationale and edge cases, see [docs/architecture.md](docs/architecture.md); for every HTTP endpoint and response schema, see [docs/api.md](docs/api.md).
+This document gives the five-part architectural map of `my-gitstars`. For detailed backend internals and edge cases, see [docs/architecture.md](docs/architecture.md); for HTTP contracts, see [docs/api.md](docs/api.md); for programmatic tracking and cooldown trade-offs, see [docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md).
 
 ## 1. Purpose, Core Promises & Out-of-Scope Boundaries
 
-`my-gitstars` serves self-hosting individuals and small teams who want searchable organization, private markdown notes, and release update tracking over their GitHub repositories without sending personal annotations to third-party services.
+`my-gitstars` serves self-hosting individuals and small teams along **two equal product tracks** from one container and one PostgreSQL database:
 
-- **Core promises**:
-  1. **Local data ownership**: All repository snapshots, custom tags, private notes, version selections, and sessions live in your PostgreSQL database.
-  2. **Non-destructive star sync**: Syncing with GitHub preserves hand-authored tags, notes, and version choices even when a repository is unstarred or GitHub returns an empty list.
-  3. **Actionable release tracking**: Tracks latest published releases against your chosen running version, computes update flags, and builds copyable changelogs.
-  4. **Single-container operation**: One Express process serves both `/api/*` and the statically exported Next.js app from the same origin, with no separate worker or cache server.
-- **Explicit scope boundary**: `my-gitstars` handles GitHub repository metadata, annotations, release tracking, and JSON export/import; it leaves package installation, infrastructure orchestration, and multi-tenant billing outside its scope.
+1. **Human-facing GitHub stars and annotations workbench** *(shipped)*:
+   - GitHub OAuth sign-in, non-destructive star sync (unstarred rows survive without overwriting hand-authored data), custom tags with boolean filtering, private Markdown notes, README preview against each repository's real default branch, JSON export/import, and copyable release changelogs.
+2. **Automation-facing authoritative open-source release tracker** *(planned in `M-AUTO-01`; design in [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md))*:
+   - Closes the loop from software inventory to safe upgrades: accept normalized lowercase `owner/repo` and `currently_used_version` registrations via API without requiring or mutating GitHub stars, refresh upstream releases on the 6-hour scheduler, evaluate upgrade readiness with a configurable supply-chain cooldown window (default 7 days, computing both `latest` and `safe` stable releases with semver normalization and five-state `upgrade_status`), and expose a read-only shared v1 JSON summary (`GET /api/tracking/releases/summary`).
+   - Serves downstream consumers—software inventory scripts, fleet version dashboards, notification workflows (webhooks/n8n), and AI agents—strictly as a read-only data source. When a human wants full release notes, version adjustments, or an early security upgrade during cooldown, they return to the `my-gitstars` UI.
+
+### Core Promises
+
+1. **Local data ownership**: All repository snapshots, custom tags, private notes, tracked software records, cached releases, and sessions live in your PostgreSQL database.
+2. **Non-destructive sync and isolation**: Star sync preserves hand-authored tags, notes, and version choices even when a repository is unstarred or GitHub returns an empty list; programmatic tracking stays decoupled from GitHub stars.
+3. **Supply-chain-aware release readiness**: Evaluates semver upgrades against both immediate (`latest`) and cooldown-matured (`safe`) stable releases while keeping full release metadata and changelogs accessible for urgent manual review.
+4. **Single-container, reproducible operation**: One Express process serves both `/api/*` and the statically exported Next.js app from one origin using pinned container images, with no separate worker or cache server.
+
+### Out-of-Scope Boundaries
+
+`my-gitstars` focuses exclusively on GitHub repository metadata, personal annotations, and release version tracking. It stays generic and self-contained:
+
+- It does not expand into a general tech news or RSS aggregator.
+- It does not perform package installation, container rebuilds, or infrastructure orchestration.
+- It does not hard-couple to any private operations panel, host inventory daemon, or multi-tenant billing layer.
+
+### Health Constraints
+
+Keep these four structural constraints next to the goals above and adjust them sparingly against those goals:
+
+1. **Zero silent data loss**: Star sync and programmatic tracking never delete user-authored tags, notes, or version selections on transient upstream errors or empty responses.
+2. **One authoritative state owner per fact**: Persistent state lives in PostgreSQL via reversible Sequelize migrations; derived upgrade statuses and cooldown windows are computed cleanly from stored releases and an explicit UTC timestamp rather than drifting cached flags.
+3. **Strict credential and tenant boundaries**: User GitHub OAuth tokens never leave backend services, every user-owned repository query checks `UserId`, and optional machine Bearer tokens remain disabled by default and scoped only to automation endpoints.
+4. **Bounded single-container simplicity**: New capabilities land in focused modules (pure policy libraries, dedicated routers, and clean migrations) without adding external queues, caches, or growing oversized legacy files (`backend/src/routes/repos.js`, `new_frontend/app/dashboard/page.tsx`).
 
 ## 2. End-to-End Runtime Flow & Failure Handling
 
 ```mermaid
 flowchart LR
   Browser["Browser UI (Next.js Static Export)"] -->|Session Cookie| Express["Express Server (backend/src/index.js)"]
-  Client["Automation Client (Planned Bearer Auth)"] -.->|Optional Bearer Token| Express
+  AutoClient["Automation Clients (Inventory, Dashboards, n8n, Agents)"] -.->|"Optional API_BEARER_TOKEN"| TrackAuth["Tracking Auth (timingSafeEqual)"]
+  TrackAuth -.-> TrackRoutes["Planned /api/tracking/* Routes"]
   Express --> MW["Middleware + Passport (config/middleware.js, passport.js)"]
   MW --> Routes["Route Guard (config/routes.js)"]
   Routes -->|"/api/health"| Health["DB Ping + Export Check"]
   Routes -->|"/auth/*"| Auth["GitHub OAuth + Public User Whitelist"]
-  Routes -->|"/api/* & /api/releases/*"| Domain["Routes & Services (sync, repos, releases)"]
+  Routes -->|"/api/* & /api/releases/*"| Domain["Stars, Tags, Notes & Releases Services"]
+  Routes -.->|"/api/tracking/*"| TrackAuth
   Routes -->|"Unknown /api or /auth"| Api404["JSON 404"]
   Routes -->|"Static UI Assets"| Static["new_frontend/out (404 / 503 Fallback)"]
+  TrackRoutes -.-> Policy["Pure Semver & Cooldown Evaluator (latest / safe)"]
   Sched["In-Process Schedulers (schedulerService.js)"] --> Domain
+  Sched -.->|"6h Release Refresh"| TrackRoutes
   Domain --> DB[("PostgreSQL (Users, Repos, Releases, SyncStatuses, Sessions)")]
+  TrackRoutes -.-> DB
   Domain --> GHClient["GitHub Wrapper (githubService.js + config/proxy.js)"]
+  TrackRoutes -.-> GHClient
   GHClient -->|HTTPS / Optional Proxy| GitHub["GitHub REST API"]
 ```
 
-- **Star sync safety**: `POST /api/sync` takes `pg_advisory_xact_lock(4242, userId)` to prevent duplicate runs, starts `backgroundSync` in `t.afterCommit`, and marks stale runs failed after `SYNC_STALE_AFTER_MS`. An empty star response skips unfollow reconciliation and records the warning in `SyncStatus.error`.
-- **Release fetch resilience**: `releaseService.js` caches releases in PostgreSQL for 24 hours, drops drafts, prunes deleted releases only within the fetched window, and backs off 30 minutes on errors (`releasesFetchError`) rather than hiding failures.
-- **GitHub network & README fallback**: `githubService.js` enforces 30 s timeouts, retries transient 429/5xx/network errors, respects `Retry-After` (capped at 60 s), pauses below 100 remaining rate-limit calls, and applies container loopback proxy rewriting via `config/proxy.js`. README fetches use a per-user in-process LRU cache (6 h TTL) that falls back to stale entries during GitHub outages.
-- **Client error visibility**: `new_frontend/lib/api.ts` throws `ApiError` on every non-2xx response (routing to `/` on `401`) so failures surface directly instead of falling back to fake data.
+- **Star sync safety**: `POST /api/sync` acquires `pg_advisory_xact_lock(4242, userId)` to prevent duplicate runs, triggers `backgroundSync` in `t.afterCommit`, and marks stalled runs failed after `SYNC_STALE_AFTER_MS`. An empty GitHub star response skips unfollow reconciliation and records a warning in `SyncStatus.error`.
+- **Release fetch resilience**: `releaseService.js` caches releases in PostgreSQL (24 h on-demand, 6 h scheduled for tracked repos), drops drafts, prunes deleted releases only within the fetched page window, caps batch runs to protect rate limits, and backs off 30 minutes on errors (`releasesFetchError`) while surfacing failures explicitly.
+- **Planned cooldown and summary resilience (`M-AUTO-01`)**: Programmatic `owner/repo` sync is idempotent and does not require a live GitHub star. Release evaluation filters drafts and prereleases (both GitHub flags and common tag markers like `-rc`, `-beta`, `-alpha`, `-dev`, `-pre`, `nightly`), strips leading `v` for semver comparison, computes `latest` and cooldown-matured `safe` releases, and reports per-item `fetch_error` alongside top-level envelope `status` (`ok | partial | stale | failed`).
+- **GitHub network and README fallback**: `githubService.js` enforces 30 s timeouts, retries transient 429/5xx/network errors, honors `Retry-After` (capped at 60 s), pauses below 100 remaining rate-limit calls, and rewrites container loopback proxies via `config/proxy.js`. README fetches use a per-user in-process LRU cache (6 h TTL) with stale fallback during GitHub outages.
+- **Client error visibility**: `new_frontend/lib/api.ts` throws `ApiError` on every non-2xx response (redirecting to `/` on `401`) so failures appear directly without synthetic fallback data.
 
 ## 3. Bounded Subsystems, Interfaces & Forbidden Couplings
 
@@ -51,36 +81,42 @@ flowchart LR
 | **HTTP Boot, Auth & Routing** | `backend/src/index.js`, `config/`, `middleware/auth.js`, `routes/auth.js` | Express app, session middleware, `ensureAuth`, `/auth/*`, `/api/health` | [docs/architecture.md](docs/architecture.md#request-lifecycle) |
 | **Repo, Tag, Note & Export API** | `backend/src/routes/repos.js`, `backend/src/lib/tags.js` | `/api/repos*`, `/api/stats`, `/api/tags*`, `/api/export`, `/api/import` | [docs/api.md](docs/api.md#repositories) |
 | **Sync, Releases & Schedulers** | `backend/src/routes/sync.js`, `routes/releases.js`, `services/` | `/api/sync*`, `/api/releases/*`, `startSchedulers()` -> `stop()` handle | [docs/architecture.md](docs/architecture.md#star-sync) |
+| **Programmatic Tracking & Release Summary** *(planned `M-AUTO-01`)* | Dedicated `middleware/trackingAuth.js`, `lib/releasePolicy.js`, `services/trackingService.js`, `routes/tracking.js` | `POST /api/tracking/repos/sync`, `GET /api/tracking/releases/summary`, pure semver/cooldown evaluator | [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md) |
 | **Persistence & Migrations** | `backend/src/models/index.js`, `backend/migrations/` | Sequelize models and reversible `sequelize-cli` migrations | [docs/architecture.md](docs/architecture.md#data-model) |
-| **Frontend Shell & Components** | `new_frontend/app/`, `new_frontend/components/` | Static routes `/` and `/dashboard/`, props-driven views | [docs/frontend.md](docs/frontend.md#structure) |
+| **Frontend Shell & Components** | `new_frontend/app/`, `new_frontend/components/` *(planned migration to Vite + React + Tailwind + minimal Radix SPA in `T-031`)* | Static routes `/` and `/dashboard/`, URL-synced views, details-on-demand inspector | [docs/design/DESIGN.md](docs/design/DESIGN.md), [docs/frontend.md](docs/frontend.md#structure) |
 | **Frontend Logic & API Client** | `new_frontend/lib/` | Pure filter/expression/format functions, `types.ts`, `api.ts` | [docs/frontend.md](docs/frontend.md#filtering) |
 
 ### Forbidden Couplings
 
 | Forbidden coupling | Why banned | Where enforced |
 |---|---|---|
-| Returning `User.accessToken` in any HTTP response or log | Exposes user GitHub credentials to browser scripts | `publicUser` whitelist in `backend/src/routes/auth.js` |
+| Returning `User.accessToken` in any HTTP response or log | Exposes user GitHub credentials to browsers and automation clients | `publicUser` whitelist in `backend/src/routes/auth.js` |
 | Unscoped `Repo.findByPk(id)` reads without verifying `UserId` | Leaks or mutates another user's private notes and tags | Query scoping in routes and ownership check in `releaseService.js` |
-| Unknown `/api/*` or `/auth/*` falling through to SPA HTML | Causes client JSON parsing crashes on missing endpoints | API 404 guard registered before static handler in `config/routes.js` |
-| Schema changes via `sequelize.sync()` instead of migrations | Breaks production upgrades and rollback safety | Manual `backend/migrations/` + CI rollback check |
-| Hard-coded Tailwind colors or unsanitized `style` in README HTML | Breaks dark theme and lets untrusted READMEs spoof UI | Semantic tokens in `globals.css`; `rehype-sanitize` in `markdown.tsx` |
-| Complex filter/domain logic inside React component closures | Makes behavior untestable without a browser harness | Pure tested modules in `new_frontend/lib/` |
+| Programmatic tracking mutating GitHub stars or triggering star unfollow sweeps | Pollutes user stars or risks deleting tracked software records on star sync | Separate tracking store and routes ([ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md)) |
+| Machine Bearer token accessing non-tracking routes or comparing strings with `===` | Broadens blast radius and leaks timing information | Dedicated `trackingAuth` middleware with `crypto.timingSafeEqual` |
+| Unknown `/api/*` or `/auth/*` falling through to SPA HTML | Breaks JSON clients with `200 text/html` responses | API 404 guard before static handler in `config/routes.js` |
+| Schema changes via `sequelize.sync()` instead of migrations | Breaks production upgrades and rollback safety | Reversible `backend/migrations/` + CI rollback check |
+| Hard-coded Tailwind colors or unsanitized `style` in README HTML | Breaks theme tokens and lets untrusted READMEs spoof UI | Semantic tokens in `globals.css`; `rehype-sanitize` in `markdown.tsx` |
+| Complex filter or policy logic inside React component closures or Express route handlers | Makes behavior hard to test and verify deterministically | Pure tested modules in `new_frontend/lib/` and `backend/src/lib/` |
 
 ## 4. Authoritative State Owners & Hard Invariants
 
 | State or fact | Single authoritative owner | Hard invariant |
 |---|---|---|
 | Accounts, OAuth tokens, sessions | PostgreSQL `Users` & `Sessions` (`backend/migrations/`, `config/passport.js`) | `accessToken` stays server-side; OAuth `state: true`; allow-listed CORS |
-| Starred repos, tags, notes, versions | PostgreSQL `Repos` (`backend/src/models/index.js`, `backend/migrations/`) | Unique on `(UserId, githubId)`; sync never deletes rows or overwrites user columns |
-| Release cache & update flags | PostgreSQL `Releases` & `Repos` version fields (`releaseService.js`) | Unique on `(repoId, githubReleaseId)`; `null` `currentlyUsedVersion` suppresses updates |
-| Sync progress & concurrency lock | PostgreSQL `SyncStatuses` + `pg_advisory_xact_lock` (`syncService.js`) | Last completed sync is queried from history rather than duplicated |
-| Runtime configuration | Environment variables ([.env.example](.env.example), [docs/configuration.md](docs/configuration.md)) | `APP_URL` validated as bare origin at boot; required secrets fail fast |
+| Starred repos, tags, notes, user versions | PostgreSQL `Repos` (`backend/src/models/index.js`, `backend/migrations/`) | Unique on `(UserId, githubId)`; star sync never deletes rows or overwrites user columns |
+| Programmatic tracked repos & releases *(planned)* | PostgreSQL `TrackedRepos` & `TrackedReleases` ([ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md)) | Normalized lowercase `owner/repo`; decoupled from `Repos` and GitHub star lists; reversible migration |
+| Release cache, cooldown & upgrade status | PostgreSQL `Releases` / `TrackedReleases` + pure `releasePolicy` evaluator | Drafts and prereleases excluded from stable windows; `latest` vs `safe` computed from explicit UTC clock |
+| Sync progress & concurrency lock | PostgreSQL `SyncStatuses` + `pg_advisory_xact_lock` (`syncService.js`) | Last completed sync queried from history rather than duplicated |
+| Runtime configuration | Environment variables ([.env.example](.env.example), [docs/configuration.md](docs/configuration.md)) | `APP_URL` validated as bare origin; `API_BEARER_TOKEN` disabled by default; required secrets fail fast |
 | Shared frontend data shapes | [new_frontend/lib/types.ts](new_frontend/lib/types.ts) (matches [docs/api.md](docs/api.md#objects)) | `ignoreBuildErrors` and `ignoreDuringBuilds` stay `false` |
-| Governance policy & active roadmap | [docs-policy.toml](docs-policy.toml) and [docs/work.toml](docs/work.toml) | Version, budgets, and task states live only in these files |
+| Governance policy, decisions & roadmap | [docs-policy.toml](docs-policy.toml), [docs/decisions/](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md), [docs/work.toml](docs/work.toml) | Discipline version, reminder budgets, ADRs, and task states live only in these files |
 
 ## 5. Entrypoints & Verification Checks
 
 - **Working rules & legacy debt**: [AGENTS.md](AGENTS.md)
+- **Architectural decisions**: [docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md)
+- **Design system & UI preview**: [docs/design/DESIGN.md](docs/design/DESIGN.md), [docs/design/workbench.md](docs/design/workbench.md)
 - **Backend internals & data invariants**: [docs/architecture.md](docs/architecture.md)
 - **HTTP API contract**: [docs/api.md](docs/api.md)
 - **Frontend structure & theming**: [docs/frontend.md](docs/frontend.md)

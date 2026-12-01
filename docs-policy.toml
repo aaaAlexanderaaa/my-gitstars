@@ -1,5 +1,5 @@
 version = 2
-discipline_version = "2026.11.2"
+discipline_version = "2026.11.6"
 
 [project]
 name = "my-gitstars"
@@ -18,7 +18,7 @@ review_anchor_sha = "1f405f7"
 [adoption]
 # "observed" (report gaps as advisories) | "scoped_enforcement" | "adopted"
 stage = "observed"
-template_commit = "8abc2bd59bba8743b6c9271fc06808857827c13a"
+template_commit = "a0d65d27a22b73041530f178eefcad7d53cc2544"
 managed_paths = []
 
 [layout]
@@ -28,6 +28,7 @@ source_roots = [
   "new_frontend/components",
   "new_frontend/lib",
 ]
+doc_roots = []
 placeholder_names = ["README.md", ".gitkeep"]
 harness_paths = [
   "backend/migrations",
@@ -39,6 +40,8 @@ harness_paths = [
 ]
 
 [budgets]
+# Line counts and folder names at which check_docs.py reminds you to consider
+# splitting or renaming; they never fail the build.
 max_source_lines = 500
 max_style_lines = 300
 forbid_catchall_dirs = ["utils", "helpers", "common", "misc"]
@@ -55,10 +58,12 @@ frontend_build = "cd new_frontend && npm run build"
 broken_links_and_ids = "error"
 source_ownership = "error"
 import_boundaries = "error"
-file_size_budget = "error"
+file_size_budget = "advisory"
 missing_role_header = "error"
 unknown_task_specs = "error"
-catchall_directories = "error"
+catchall_directories = "advisory"
 orphan_active_sources = "advisory"
 git_doc_lag = "advisory"
-startup_disclaimers = "error"
+plain_language_jargon = "advisory"
+project_language_mismatch = "error"
+disclaimer_phrases = "advisory"
