@@ -222,6 +222,21 @@ class GitHubService {
     return response.data;
   }
 
+  async getRepositoryMetadata(owner, repo) {
+    const response = await this.withRetry(
+      () => this.octokit.repos.get({ owner, repo }),
+      `fetch metadata for ${owner}/${repo}`
+    );
+    const data = response.data || {};
+    return {
+      description: data.description || null,
+      language: data.language || null,
+      stargazersCount: typeof data.stargazers_count === 'number' ? data.stargazers_count : null,
+      forksCount: typeof data.forks_count === 'number' ? data.forks_count : null,
+      topics: Array.isArray(data.topics) ? data.topics : []
+    };
+  }
+
   async getRepositoryReleases(owner, repo, perPage = 30) {
     try {
       const response = await this.withRetry(
@@ -239,6 +254,7 @@ class GitHubService {
         tagName: release.tag_name,
         name: release.name,
         body: release.body,
+        htmlUrl: release.html_url || null,
         publishedAt: release.published_at ? new Date(release.published_at) : null,
         isPrerelease: release.prerelease,
         isDraft: release.draft

@@ -189,6 +189,133 @@ const Release = sequelize.define('Release', {
   }
 });
 
+const TrackedRepo = sequelize.define('TrackedRepo', {
+  repo: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: true
+  },
+  owner: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  name: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  currentlyUsedVersion: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    field: 'currently_used_version'
+  },
+  source: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  notes: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  customTags: {
+    type: DataTypes.ARRAY(DataTypes.STRING),
+    allowNull: false,
+    defaultValue: [],
+    field: 'tags'
+  },
+  description: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  language: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  stargazersCount: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'stargazers_count'
+  },
+  forksCount: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'forks_count'
+  },
+  topics: {
+    type: DataTypes.ARRAY(DataTypes.STRING),
+    allowNull: false,
+    defaultValue: []
+  },
+  hasReleases: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    field: 'has_releases'
+  },
+  releasesLastFetched: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    field: 'releases_last_fetched'
+  },
+  releasesFetchError: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    field: 'releases_fetch_error'
+  }
+}, {
+  tableName: 'TrackedRepos'
+});
+
+const TrackedRelease = sequelize.define('TrackedRelease', {
+  trackedRepoId: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    field: 'tracked_repo_id',
+    references: {
+      model: 'TrackedRepos',
+      key: 'id'
+    }
+  },
+  githubReleaseId: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    field: 'github_release_id'
+  },
+  tagName: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    field: 'tag_name'
+  },
+  name: DataTypes.STRING,
+  body: DataTypes.TEXT,
+  htmlUrl: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    field: 'html_url'
+  },
+  publishedAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    field: 'published_at'
+  },
+  isPrerelease: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    field: 'is_prerelease'
+  },
+  isDraft: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    field: 'is_draft'
+  }
+}, {
+  tableName: 'TrackedReleases',
+  indexes: [
+    { unique: true, fields: ['tracked_repo_id', 'github_release_id'], name: 'tracked_releases_repo_github_id_unique' }
+  ]
+});
+
 // Define relationships
 User.hasMany(Repo);
 Repo.belongsTo(User);
@@ -202,11 +329,16 @@ SyncStatus.belongsTo(User, {
 Repo.hasMany(Release, { foreignKey: 'repoId' });
 Release.belongsTo(Repo, { foreignKey: 'repoId' });
 
+TrackedRepo.hasMany(TrackedRelease, { foreignKey: 'trackedRepoId', as: 'releases' });
+TrackedRelease.belongsTo(TrackedRepo, { foreignKey: 'trackedRepoId', as: 'trackedRepo' });
+
 module.exports = {
   sequelize,
   User,
   Repo,
   SyncStatus,
   Release,
+  TrackedRepo,
+  TrackedRelease,
   REPO_SYNC_CONFLICT_FIELDS
 }; 

@@ -1,6 +1,7 @@
 const { Repo, Release, User } = require('../models');
 const GitHubService = require('./githubService');
 const { Op } = require('sequelize');
+const { hasNormalizedUpdate } = require('../lib/releasePolicy');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BULK_FETCH_DELAY_MS = 1000; // 1 second delay between repos in bulk fetch
@@ -103,11 +104,7 @@ class ReleaseService {
       }
 
       const currentVersion = repo.currentlyUsedVersion || updateData.currentlyUsedVersion;
-      updateData.updateAvailable = !!(
-        currentVersion &&
-        updateData.latestVersion &&
-        currentVersion !== updateData.latestVersion
-      );
+      updateData.updateAvailable = hasNormalizedUpdate(currentVersion, updateData.latestVersion);
 
       await repo.update(updateData);
 
@@ -231,11 +228,7 @@ class ReleaseService {
     
     // "Not using" (null) means no update. A repo with no known latest version cannot
     // have an update either - comparing against null used to flag one permanently.
-    const updateAvailable = !!(
-      currentlyUsedVersion &&
-      repo.latestVersion &&
-      currentlyUsedVersion !== repo.latestVersion
-    );
+    const updateAvailable = hasNormalizedUpdate(currentlyUsedVersion, repo.latestVersion);
 
     await repo.update({ currentlyUsedVersion, updateAvailable });
     

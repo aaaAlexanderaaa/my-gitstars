@@ -5,17 +5,16 @@ const authRouter = require('../routes/auth');
 const syncRouter = require('../routes/sync');
 const reposRouter = require('../routes/repos');
 const releasesRouter = require('../routes/releases');
+const trackingRouter = require('../routes/tracking');
 const { sequelize } = require('../models');
 
 /**
- * Where the exported Next.js build lives. The Docker image copies `new_frontend/out`
- * to `frontend/build`; running the built app straight from a checkout works too.
+ * Where the built Vite frontend lives (`frontend/build` both locally and inside Docker).
  */
 function resolveFrontendDir() {
   const candidates = [
     process.env.FRONTEND_DIR,
-    path.resolve(__dirname, '../../../frontend/build'),
-    path.resolve(__dirname, '../../../new_frontend/out')
+    path.resolve(__dirname, '../../../frontend/build')
   ].filter(Boolean);
 
   return candidates.find(dir => fs.existsSync(path.join(dir, 'index.html'))) || candidates[1];
@@ -46,6 +45,7 @@ function configureRoutes(app) {
   app.use('/api', syncRouter);
   app.use('/api', reposRouter);
   app.use('/api/releases', releasesRouter);
+  app.use('/api/tracking', trackingRouter);
 
   // Anything left under /api or /auth is a real 404. It must not fall through to the
   // SPA fallback, which used to answer unknown API calls with 200 + index.html.
@@ -53,14 +53,17 @@ function configureRoutes(app) {
     res.status(404).json({ error: 'Not Found', path: req.originalUrl });
   });
 
-  // Static assets from the exported Next.js build. `redirect: true` (the default)
+  // Static assets from the built frontend. `redirect: true` (the default)
   // turns /dashboard into /dashboard/, which resolves to dashboard/index.html.
   app.use(express.static(FRONTEND_DIR, {
     setHeaders: (res, filePath) => {
       // Hashed asset bundles can be cached hard; HTML must not be.
       if (filePath.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-cache');
-      } else if (filePath.includes(`${path.sep}_next${path.sep}static${path.sep}`)) {
+      } else if (
+        filePath.includes(`${path.sep}assets${path.sep}`) ||
+        filePath.includes(`${path.sep}_next${path.sep}static${path.sep}`)
+      ) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
     }
@@ -72,7 +75,7 @@ function configureRoutes(app) {
     if (!fs.existsSync(INDEX_HTML)) {
       return res.status(503).json({
         error: 'Frontend build not found',
-        details: `Expected ${INDEX_HTML}. Run "npm run build" in new_frontend/, or use the Docker image.`
+        details: `Expected ${INDEX_HTML}. Run "npm run build" in frontend/, or use the Docker image.`
       });
     }
     const page = fs.existsSync(NOT_FOUND_HTML) ? NOT_FOUND_HTML : INDEX_HTML;

@@ -1,6 +1,10 @@
 const express = require('express');
 const ReleaseService = require('../services/releaseService');
-const { Repo } = require('../models');
+const { Repo, Release } = require('../models');
+const {
+  evaluateReleaseStatus,
+  parseCooldownDaysParam
+} = require('../lib/releasePolicy');
 const router = express.Router();
 
 function parseRepoId(value) {
@@ -16,6 +20,51 @@ const requireAuth = (req, res, next) => {
   next();
 };
 
+// Batch cooldown evaluations for all starred repositories of the signed-in user.
+// Kept here so the Stars UI can display 7-day supply-chain cooldown states in one
+// request without expanding the legacy routes/repos.js file.
+router.get('/evaluations', requireAuth, async (req, res) => {
+  try {
+    const cooldown = parseCooldownDaysParam(req.query.cooldown_days);
+    if (!cooldown.valid) {
+      return res.status(400).json({ error: cooldown.error });
+    }
+
+    const repos = await Repo.findAll({
+      where: { UserId: req.user.id },
+      attributes: ['id', 'fullName', 'currentlyUsedVersion', 'hasReleases'],
+      include: [{
+        model: Release,
+        required: false,
+        attributes: ['tagName', 'publishedAt', 'isPrerelease', 'isDraft']
+      }]
+    });
+
+    const now = new Date();
+    const evaluations = {};
+    for (const repo of repos) {
+      if (!repo.currentlyUsedVersion && (!repo.Releases || repo.Releases.length === 0)) {
+        continue;
+      }
+      evaluations[repo.id] = evaluateReleaseStatus({
+        repo: repo.fullName ? repo.fullName.toLowerCase() : null,
+        currentlyUsedVersion: repo.currentlyUsedVersion,
+        releases: repo.Releases || [],
+        cooldownDays: cooldown.value,
+        now
+      });
+    }
+
+    res.json({
+      cooldown_days: cooldown.value,
+      evaluations
+    });
+  } catch (error) {
+    console.error('Error computing release evaluations:', error);
+    res.status(500).json({ error: 'Failed to evaluate repository releases' });
+  }
+});
+
 // Get releases for a specific repository
 router.get('/repo/:repoId', requireAuth, async (req, res) => {
   try {
@@ -26,6 +75,14 @@ router.get('/repo/:repoId', requireAuth, async (req, res) => {
       return res.status(400).json({
         success: false,
         error: 'Invalid repository ID'
+      });
+    }
+
+    const cooldown = parseCooldownDaysParam(req.query.cooldown_days);
+    if (!cooldown.valid) {
+      return res.status(400).json({
+        success: false,
+        error: cooldown.error
       });
     }
 
@@ -48,9 +105,17 @@ router.get('/repo/:repoId', requireAuth, async (req, res) => {
 
     await repo.reload();
 
+    const evaluation = evaluateReleaseStatus({
+      repo: repo.fullName ? repo.fullName.toLowerCase() : null,
+      currentlyUsedVersion: repo.currentlyUsedVersion,
+      releases,
+      cooldownDays: cooldown.value
+    });
+
     res.json({
       success: true,
       releases,
+      evaluation,
       repo: {
         id: repo.id,
         latestVersion: repo.latestVersion,

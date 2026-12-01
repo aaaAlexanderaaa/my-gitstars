@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const { User, Repo, SyncStatus } = require('../models');
 const SyncService = require('./syncService');
 const ReleaseService = require('./releaseService');
+const TrackingService = require('./trackingService');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_SYNC_FAILURE_BACKOFF_MS = 30 * 60 * 1000; // 30 minutes
@@ -118,6 +119,17 @@ async function runVersionTrackingTick(versionTrackingTag, minFetchAgeMs) {
         console.warn(`[scheduler] version tracking tick failed for user ${userId}:`, error.message);
       }
     }
+  }
+
+  // Also refresh programmatically tracked (non-starred) repositories on the same
+  // 6-hour schedule, reusing the stored GitHub OAuth token (ADR-001 Option B2).
+  try {
+    await TrackingService.refreshTrackedRepos({
+      limit: MAX_TRACKED_REPOS_PER_TICK,
+      minFetchAgeMs
+    });
+  } catch (error) {
+    console.warn('[scheduler] programmatic release tracking tick failed:', error.message);
   }
 }
 

@@ -22,6 +22,7 @@ const seenSql = [];
 sequelize.query = async function (sql, options) {
   const text = typeof sql === 'string' ? sql : sql.query;
   seenSql.push(text);
+  if (options && options.type === 'SELECT') return [];
   return [[], 0];
 };
 
@@ -151,13 +152,37 @@ function check(name, condition, detail) {
     ['GET', '/api/repos/owner/name/readme'],
     ['GET', '/api/sync/status'],
     ['POST', '/api/sync'],
-    ['GET', '/api/releases/repo/1']
+    ['GET', '/api/releases/repo/1'],
+    ['GET', '/api/releases/evaluations'],
+    ['GET', '/api/tracking/releases/summary'],
+    ['GET', '/api/tracking/repos'],
+    ['POST', '/api/tracking/repos/sync'],
+    ['POST', '/api/tracking/refresh']
   ];
 
   for (const [method, path] of guarded) {
     const res = await request(method, path, {}, method === 'GET' || method === 'DELETE' ? undefined : {});
     const ok = res.status === 401 && (res.headers['content-type'] || '').includes('json');
     check(`${method} ${path} requires auth (401 JSON, route exists)`, ok, `${res.status} ${res.headers['content-type']} ${res.body}`);
+  }
+
+  // Bearer token auth is disabled by default when API_BEARER_TOKEN is unset.
+  const disabledBearer = await request('GET', '/api/tracking/releases/summary', { Authorization: 'Bearer some-token' });
+  check('Bearer token rejected when API_BEARER_TOKEN is unset -> 401', disabledBearer.status === 401, `${disabledBearer.status} ${disabledBearer.body}`);
+
+  // When API_BEARER_TOKEN is set, valid Bearer passes /api/tracking/* but NEVER /api/repos.
+  process.env.API_BEARER_TOKEN = 'smoke-test-secret-token';
+  try {
+    const badBearer = await request('GET', '/api/tracking/releases/summary', { Authorization: 'Bearer wrong-token' });
+    check('Invalid Bearer token on /api/tracking/releases/summary -> 401', badBearer.status === 401, `${badBearer.status} ${badBearer.body}`);
+
+    const goodBearer = await request('GET', '/api/tracking/releases/summary', { Authorization: 'Bearer smoke-test-secret-token' });
+    check('Valid Bearer token on /api/tracking/releases/summary -> 200 v1 JSON', goodBearer.status === 200 && goodBearer.body.includes('"schema_version":1'), `${goodBearer.status} ${goodBearer.body}`);
+
+    const scopedRepos = await request('GET', '/api/repos', { Authorization: 'Bearer smoke-test-secret-token' });
+    check('Bearer token is scoped to /api/tracking/* only (GET /api/repos -> 401)', scopedRepos.status === 401, `${scopedRepos.status} ${scopedRepos.body}`);
+  } finally {
+    delete process.env.API_BEARER_TOKEN;
   }
 
   // The SPA fallback must not shadow a genuinely missing API route.
