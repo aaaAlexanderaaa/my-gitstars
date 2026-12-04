@@ -1,5 +1,5 @@
 version = 2
-discipline_version = "2026.11.6"
+discipline_version = "2026.11.11"
 
 [project]
 name = "my-gitstars"
@@ -18,7 +18,7 @@ review_anchor_sha = "1f405f7"
 [adoption]
 # "observed" (report gaps as advisories) | "scoped_enforcement" | "adopted"
 stage = "observed"
-template_commit = "a0d65d27a22b73041530f178eefcad7d53cc2544"
+template_commit = "13a8631bd162f57db4602341ff6aca60c7ae3261"
 managed_paths = []
 
 [layout]
