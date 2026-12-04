@@ -30,6 +30,13 @@ slot = "done"
 depends_on = ["M-GOV-01"]
 
 [[milestones]]
+id = "M-AI-01"
+domain = "ai-native"
+name = "AI-Native MCP Server (Streamable HTTP + stdio) & /llm.txt Agent Guide"
+slot = "done"
+depends_on = ["M-AUTO-01"]
+
+[[milestones]]
 id = "M-MOD-01"
 domain = "modularity"
 name = "Legacy Backend Split & Scoped Discipline Enforcement"
@@ -140,6 +147,18 @@ state = "ready_for_check"
 human_check = "pending"
 specs = []
 decisions = ["ADR-001"]
+sources = []
+blocker_question = ""
+blocker_options = []
+
+[[tasks]]
+id = "T-040"
+milestone = "M-AI-01"
+title = "Record ADR-002 and implement Streamable HTTP MCP server (/mcp), dual-tier Bearer token scoping (MCP_BEARER_TOKEN full vs API_BEARER_TOKEN tracking-only), safe-write defaults with MCP_READ_ONLY toggle, shared StarWorkbenchService, local stdio entrypoint, and public /llm.txt + /llms.txt + /.well-known/mcp.json discovery routes with real PostgreSQL and MCP client tests"
+state = "ready_for_check"
+human_check = "pending"
+specs = []
+decisions = ["ADR-002"]
 sources = []
 blocker_question = ""
 blocker_options = []

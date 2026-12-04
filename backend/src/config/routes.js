@@ -6,6 +6,8 @@ const syncRouter = require('../routes/sync');
 const reposRouter = require('../routes/repos');
 const releasesRouter = require('../routes/releases');
 const trackingRouter = require('../routes/tracking');
+const mcpRouter = require('../routes/mcp');
+const aiDiscoveryRouter = require('../routes/aiDiscovery');
 const { sequelize } = require('../models');
 
 /**
@@ -23,6 +25,18 @@ const INDEX_HTML = path.join(FRONTEND_DIR, 'index.html');
 const NOT_FOUND_HTML = path.join(FRONTEND_DIR, '404.html');
 
 function configureRoutes(app) {
+  // Advertise `/llm.txt` and `/.well-known/mcp.json` on entry endpoints so agents
+  // probing the root origin or health check discover machine guides immediately.
+  app.use((req, res, next) => {
+    if (req.path === '/' || req.path === '/api/health') {
+      res.setHeader(
+        'Link',
+        '</llm.txt>; rel="describedby"; type="text/plain", </.well-known/mcp.json>; rel="service-desc"; type="application/json"'
+      );
+    }
+    next();
+  });
+
   app.get('/api/health', async (req, res) => {
     let database = 'ok';
     try {
@@ -38,16 +52,20 @@ function configureRoutes(app) {
     });
   });
 
-  // API routes
+  // Public AI discovery documents (`/llm.txt`, `/llms.txt`, `/.well-known/mcp.json`)
+  app.use(aiDiscoveryRouter);
+
+  // API & MCP routes
   app.use('/auth', authRouter);
   app.use('/api', syncRouter);
   app.use('/api', reposRouter);
   app.use('/api/releases', releasesRouter);
   app.use('/api/tracking', trackingRouter);
+  app.use('/mcp', mcpRouter);
 
-  // Anything left under /api or /auth is a real 404. It must not fall through to the
-  // SPA fallback, which used to answer unknown API calls with 200 + index.html.
-  app.use(['/api', '/auth'], (req, res) => {
+  // Anything left under /api, /auth, or /mcp is a real 404. It must not fall through
+  // to the SPA fallback, which would answer unknown JSON/MCP calls with HTML.
+  app.use(['/api', '/auth', '/mcp'], (req, res) => {
     res.status(404).json({ error: 'Not Found', path: req.originalUrl });
   });
 

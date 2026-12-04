@@ -14,6 +14,8 @@ container via `env_file`, so adding a new setting there does not require touchin
 - [GitHub OAuth](#github-oauth)
 - [Outbound proxy](#outbound-proxy)
 - [Scheduler](#scheduler)
+- [Programmatic release tracking](#programmatic-release-tracking)
+- [AI-native MCP server](#ai-native-mcp-server)
 - [Frontend build](#frontend-build)
 - [Worked examples](#worked-examples)
 
@@ -169,9 +171,19 @@ you have a very large account on a slow connection.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `API_BEARER_TOKEN` | *(unset / disabled)* | Optional static Bearer token (`Authorization: Bearer <token>`) scoped strictly to `/api/tracking/*`. Verified in constant time with `crypto.timingSafeEqual`. Leave unset to allow browser session cookies only. |
+| `API_BEARER_TOKEN` | *(unset / disabled)* | Optional static Bearer token (`Authorization: Bearer <token>`) scoped strictly to `/api/tracking/*` and tracking-only MCP tools on `/mcp`. Verified in constant time with `crypto.timingSafeEqual`. Leave unset to allow browser session cookies only. |
 | `RELEASE_COOLDOWN_DAYS` | `7` | Days a new stable release must age before it qualifies as `safe` and `upgrade_available`. Can be overridden per query via `?cooldown_days=N` (`0` disables cooldown). |
-| `TRACKING_GITHUB_USER` | *(unset — single-user auto)* | In multi-user installs, selects which signed-in GitHub user's stored OAuth token refreshes programmatically tracked repositories. |
+| `TRACKING_GITHUB_USER` | *(unset — single-user auto)* | In multi-user installs, selects which signed-in GitHub user's stored OAuth token refreshes programmatically tracked repositories and resolves `MCP_BEARER_TOKEN` star workbench access. |
+
+## AI-native MCP server
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `MCP_BEARER_TOKEN` | *(unset / disabled)* | Optional static Bearer token unlocking full workbench MCP scope on `/mcp` (personal GitHub stars, tags, notes, READMEs, releases, and programmatic tracking). Verified in constant time with `crypto.timingSafeEqual`. Leave unset to keep personal stars accessible only by browser session cookie. |
+| `MCP_READ_ONLY` | `false` | When `true` or `1`, removes all write tools from `/mcp` and `npm run mcp:stdio`, locking MCP to strictly read-only tools. Destructive deletes are never exposed via MCP regardless of this setting. |
+| `MCP_STDIO_SCOPE` | `full` | Scope for local `cd backend && npm run mcp:stdio` (`full` or `tracking`). |
+
+`/llm.txt`, `/llms.txt`, and `/.well-known/mcp.json` are always served publicly without secrets and derive absolute links from `APP_URL`.
 
 ## Frontend build
 

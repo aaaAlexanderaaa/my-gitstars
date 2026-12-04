@@ -51,7 +51,8 @@ function configureMiddleware(app) {
       if (!origin) return callback(null, true);
       callback(null, allowedOrigins.includes(origin.replace(/\/$/, '')));
     },
-    credentials: true
+    credentials: true,
+    exposedHeaders: ['Mcp-Session-Id', 'MCP-Protocol-Version']
   }));
 
   // Generous enough for a full /api/import payload from a large account.

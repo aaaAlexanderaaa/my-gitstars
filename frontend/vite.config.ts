@@ -18,6 +18,10 @@ export default defineConfig({
     proxy: {
       '/api': { target: backendTarget, changeOrigin: true },
       '/auth': { target: backendTarget, changeOrigin: true },
+      '/mcp': { target: backendTarget, changeOrigin: true },
+      '/llm.txt': { target: backendTarget, changeOrigin: true },
+      '/llms.txt': { target: backendTarget, changeOrigin: true },
+      '/.well-known/mcp.json': { target: backendTarget, changeOrigin: true },
     },
   },
   build: {

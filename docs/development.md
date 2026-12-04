@@ -79,11 +79,23 @@ backend/
       passport.js         GitHub strategy, user upsert, session (de)serialisation
       routes.js           route order, static serving, SPA fallback, error handler
       proxy.js            outbound proxy agent + container loopback rewriting
-    routes/               auth.js, sync.js, repos.js, releases.js, tracking.js
+    routes/               auth.js, sync.js, repos.js, releases.js, tracking.js,
+                          mcp.js, aiDiscovery.js
+    mcp/
+      catalog.js          single source of truth for MCP tools, resources, and prompts
+      formatters.js       MCP JSON/error formatting, truncation, ref/user resolvers
+      trackingTools.js    programmatic release tracking MCP tools
+      starTools.js        personal GitHub stars workbench MCP tools (`full` scope only)
+      resourcesAndPrompts.js  MCP resources (`gitstars://...`) and guided prompts
+      serverFactory.js    request-scoped `McpServer` factory
+      stdio.js            local stdio MCP entrypoint (`npm run mcp:stdio`)
     services/
       githubService.js    Octokit wrapper: retries, rate limits, pagination
       syncService.js      star sync, advisory locking, unfollow reconciliation
       releaseService.js   starred-repo release fetch/store/prune
+      starWorkbenchService.js  server-side star search and safe writes for MCP
+      starReleaseQueryService.js  bounded release evaluations and changelogs for stars
+      readmeProxyService.js    per-user 6h LRU README proxy with truncation for MCP
       trackingService.js  programmatic owner/repo tracking sync, CRUD, refresh
       trackingSummaryService.js  v1 summary envelope & release tracking reads
       schedulerService.js background star-sync and 6h release-tracking tickers
@@ -91,9 +103,11 @@ backend/
     lib/
       tags.js             tag validation and normalisation
       releasePolicy.js    pure semver normalization, prerelease filter, cooldown policy
+      llmGuide.js         origin-aware `/llm.txt`, `/llms.txt`, and `/.well-known/mcp.json` builder
     middleware/
       auth.js             ensureAuth (session cookie)
       trackingAuth.js     session or constant-time Bearer token for /api/tracking/*
+      mcpAuth.js          dual-tier Bearer (`MCP_BEARER_TOKEN` / `API_BEARER_TOKEN`) + session for /mcp
   migrations/             sequelize-cli migrations, applied at container start
   test/                   node --test suites
   scripts/smoke-http.js   full HTTP surface check with the database stubbed
@@ -124,6 +138,7 @@ See [Frontend](frontend.md) for how the client is put together, and
 | --- | --- |
 | `cd backend && npm run dev` | Backend with nodemon reload |
 | `cd backend && npm start` | Backend, no reload (what production runs) |
+| `cd backend && npm run mcp:stdio` | Local stdio MCP server against configured PostgreSQL |
 | `cd backend && npm run check` | Parse every source file — a fast syntax gate |
 | `cd backend && npm run migrate` | Apply migrations |
 | `cd backend && npm run migrate:status` | Show migration state |
@@ -161,7 +176,7 @@ No test framework is installed. Everything is `node --test`, and nothing is mock
 beyond the network.
 
 ```bash
-cd backend  && npm test    # 77 unit/integration tests + 43 HTTP smoke checks
+cd backend  && npm test    # 88 unit/integration tests + 52 HTTP smoke checks
 cd frontend && npm test    # Vitest logic tests (expressions, filters, masonry, URL state)
 ```
 
@@ -175,6 +190,8 @@ cd frontend && npm test    # Vitest logic tests (expressions, filters, masonry, 
 | `backend/test/release-policy.test.js` | Semver normalization, prerelease tags, 7-day cooldown, 5 upgrade states |
 | `backend/test/tracking-auth.test.js` | Constant-time Bearer token matching and session fallback |
 | `backend/test/tracking-integration.test.js` | Real PostgreSQL `TrackedRepos`/`TrackedReleases` sync, isolation, v1 summary |
+| `backend/test/mcp-auth-and-guide.test.js` | Dual-tier MCP Bearer auth, `MCP_READ_ONLY`, `/llm.txt`, discovery manifest, error redaction |
+| `backend/test/mcp-integration.test.js` | Real PostgreSQL + official MCP SDK Streamable HTTP client end-to-end tool/resource/prompt and scope tests |
 | `backend/test/tags.test.js` | Tag validation and normalisation |
 | `backend/test/proxy.test.js` | Proxy resolution and container loopback rewriting |
 | `backend/scripts/smoke-http.js` | Status codes, content types, auth/Bearer guards, CORS, routing, OAuth redirect |
@@ -193,7 +210,7 @@ DB_HOST=127.0.0.1 DB_PORT=25432 npm run migrate
 DB_HOST=127.0.0.1 DB_PORT=25432 npm test
 ```
 
-With a database present the backend suite runs with 0 skips (78 unit and integration
+With a database present the backend suite runs with 0 skips (88 unit and integration
 tests plus the HTTP smoke suite). If you see skips, the tests you most want are the ones
 that did not run.
 

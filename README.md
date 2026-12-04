@@ -48,6 +48,12 @@ Your stars, notes, and release tracking records live in your own PostgreSQL data
 - **Unified read-only v1 JSON summary**: `GET /api/tracking/releases/summary` returning a machine-readable envelope (`schema_version: 1`, `domain: "opensource_releases"`) with `latest`/`safe` windows and `upgrade_status`.
 - **Reproducible pinned container builds**: Exact stable version tags (`node:22.18.0-alpine3.22`, `postgres:16.16-alpine3.24`) with unprivileged `USER node` execution and `tini` signal forwarding.
 
+### AI-native MCP server & `/llm.txt`
+
+- **Agent discovery (`/llm.txt`, `/llms.txt`, `/.well-known/mcp.json`)**: Public, zero-secret Markdown agent guide and JSON discovery manifest rendered dynamically from `APP_URL`, advertised via HTTP `Link` headers on `/` and `/api/health`.
+- **Streamable HTTP MCP (`/mcp`) + local `stdio`**: Stateless JSON-response MCP server built on `@modelcontextprotocol/sdk` exposing 17 context-efficient tools (server-side star search/pagination, README & bounded changelog lookup, release readiness, and safe non-destructive writes), 4 live `gitstars://` resources, and 3 guided prompts.
+- **Dual-tier Bearer token isolation**: `MCP_BEARER_TOKEN` unlocks full workbench scope (personal stars + annotations + release tracking); presenting `API_BEARER_TOKEN` to `/mcp` automatically narrows the toolset to programmatic release tracking only. Set `MCP_READ_ONLY=true` to disable all write tools; destructive deletes are never exposed via MCP.
+
 ## Quick start
 
 You need Docker, Docker Compose, and a GitHub OAuth app.
@@ -94,7 +100,8 @@ curl http://localhost:4000/api/health   # {"status":"ok","database":"ok",...}
 | Document | What's in it |
 | --- | --- |
 | [Architecture Overview](ARCHITECTURE.md) | System scope, health constraints, end-to-end runtime flow, subsystems, and state owners |
-| [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md) | Design decisions and open options for programmatic tracking, cooldown policy, Bearer auth, and the v1 summary envelope |
+| [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md) | Design decisions for programmatic tracking, cooldown policy, Bearer auth, and the v1 summary envelope |
+| [ADR-002](docs/decisions/ADR-002-ai-native-mcp-and-llm-txt.md) | Design decisions for the Streamable HTTP + stdio MCP server, dual-tier token scoping, safe-write defaults, and `/llm.txt` |
 | [Roadmap (`docs/work.toml`)](docs/work.toml) | Authoritative milestones and task queue |
 | [Configuration](docs/configuration.md) | Every environment variable, its default, and what it changes |
 | [Deployment](docs/deployment.md) | Docker, reverse proxies and TLS, backups, upgrades, and resource notes |

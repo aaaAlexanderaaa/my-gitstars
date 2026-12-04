@@ -76,7 +76,8 @@ function request(method, path, headers = {}, body) {
       res.on('end', () => resolve({
         status: res.statusCode,
         headers: res.headers,
-        body: data.slice(0, 300)
+        body: data.slice(0, 300),
+        fullBody: data
       }));
     });
     req.on('error', reject);
@@ -99,11 +100,21 @@ function check(name, condition, detail) {
 
   const health = await request('GET', '/api/health');
   check('GET /api/health -> 200 JSON', health.status === 200 && health.headers['content-type'].includes('json'), `${health.status} ${health.body}`);
+  check('GET /api/health includes Link header pointing to /llm.txt', (health.headers.link || '').includes('</llm.txt>'), String(health.headers.link));
   if (frontendBuilt) {
     check('health reports frontend present', health.body.includes('"frontend":"ok"'), health.body);
   } else {
     check('health reports frontend missing when unbuilt', health.body.includes('"frontend":"missing"'), health.body);
   }
+
+  const llmTxt = await request('GET', '/llm.txt');
+  check('GET /llm.txt -> 200 text/plain agent guide', llmTxt.status === 200 && (llmTxt.headers['content-type'] || '').includes('text/plain') && llmTxt.body.startsWith('# my-gitstars'), `${llmTxt.status} ${llmTxt.headers['content-type']}`);
+
+  const llmsTxt = await request('GET', '/llms.txt');
+  check('GET /llms.txt -> 200 alias matches /llm.txt', llmsTxt.status === 200 && llmsTxt.fullBody === llmTxt.fullBody, `${llmsTxt.status}`);
+
+  const mcpManifest = await request('GET', '/.well-known/mcp.json');
+  check('GET /.well-known/mcp.json -> 200 JSON discovery manifest', mcpManifest.status === 200 && (mcpManifest.headers['content-type'] || '').includes('json') && mcpManifest.fullBody.includes('"streamable-http"'), `${mcpManifest.status} ${mcpManifest.body}`);
 
   const user = await request('GET', '/auth/user');
   check('GET /auth/user unauthenticated -> 401 JSON', user.status === 401 && user.body.includes('Unauthorized'), `${user.status} ${user.body}`);
@@ -188,8 +199,9 @@ function check(name, condition, detail) {
   const disabledBearer = await request('GET', '/api/tracking/releases/summary', { Authorization: 'Bearer some-token' });
   check('Bearer token rejected when API_BEARER_TOKEN is unset -> 401', disabledBearer.status === 401, `${disabledBearer.status} ${disabledBearer.body}`);
 
-  // When API_BEARER_TOKEN is set, valid Bearer passes /api/tracking/* but NEVER /api/repos.
+  // When API_BEARER_TOKEN is set, valid Bearer passes /api/tracking/* and /mcp (tracking scope) but NEVER /api/repos.
   process.env.API_BEARER_TOKEN = 'smoke-test-secret-token';
+  process.env.MCP_BEARER_TOKEN = 'smoke-test-mcp-full-token';
   try {
     const badBearer = await request('GET', '/api/tracking/releases/summary', { Authorization: 'Bearer wrong-token' });
     check('Invalid Bearer token on /api/tracking/releases/summary -> 401', badBearer.status === 401, `${badBearer.status} ${badBearer.body}`);
@@ -199,8 +211,34 @@ function check(name, condition, detail) {
 
     const scopedRepos = await request('GET', '/api/repos', { Authorization: 'Bearer smoke-test-secret-token' });
     check('Bearer token is scoped to /api/tracking/* only (GET /api/repos -> 401)', scopedRepos.status === 401, `${scopedRepos.status} ${scopedRepos.body}`);
+
+    const mcpNoAuth = await request('POST', '/mcp', { Accept: 'application/json, text/event-stream' }, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+    check('POST /mcp without credentials -> 401 with WWW-Authenticate', mcpNoAuth.status === 401 && (mcpNoAuth.headers['www-authenticate'] || '').includes('Bearer'), `${mcpNoAuth.status} ${mcpNoAuth.body}`);
+
+    const mcpGet = await request('GET', '/mcp', { Authorization: 'Bearer smoke-test-mcp-full-token' });
+    check('GET /mcp on stateless server -> 405 Method Not Allowed', mcpGet.status === 405 && mcpGet.headers.allow === 'POST', `${mcpGet.status} ${mcpGet.body}`);
+
+    const mcpTrackingTools = await request(
+      'POST',
+      '/mcp',
+      { Authorization: 'Bearer smoke-test-secret-token', Accept: 'application/json, text/event-stream' },
+      { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }
+    );
+    check('POST /mcp with API_BEARER_TOKEN returns tracking tools only (no star tools)', mcpTrackingTools.status === 200 && mcpTrackingTools.fullBody.includes('get_release_summary') && !mcpTrackingTools.fullBody.includes('search_starred_repos'), `${mcpTrackingTools.status} ${mcpTrackingTools.body}`);
+
+    const mcpFullTools = await request(
+      'POST',
+      '/mcp',
+      { Authorization: 'Bearer smoke-test-mcp-full-token', Accept: 'application/json, text/event-stream' },
+      { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }
+    );
+    check('POST /mcp with MCP_BEARER_TOKEN returns full workbench tools', mcpFullTools.status === 200 && mcpFullTools.fullBody.includes('get_release_summary') && mcpFullTools.fullBody.includes('search_starred_repos'), `${mcpFullTools.status} ${mcpFullTools.body}`);
+
+    const mcpSubpath404 = await request('GET', '/mcp/unknown', { Authorization: 'Bearer smoke-test-mcp-full-token' });
+    check('Unknown /mcp/* subpath -> 404 JSON, not HTML', mcpSubpath404.status === 404 && (mcpSubpath404.headers['content-type'] || '').includes('json'), `${mcpSubpath404.status} ${mcpSubpath404.body}`);
   } finally {
     delete process.env.API_BEARER_TOKEN;
+    delete process.env.MCP_BEARER_TOKEN;
   }
 
   // The SPA fallback must not shadow a genuinely missing API route.

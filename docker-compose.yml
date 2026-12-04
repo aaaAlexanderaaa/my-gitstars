@@ -45,9 +45,12 @@ services:
       - HTTPS_PROXY
       - http_proxy
       - https_proxy
-      # Scheduler, release tracking, and timing knobs, so every variable documented
+      # Scheduler, release tracking, MCP, and timing knobs, so every variable documented
       # in .env.example works whether it is set in .env or exported in the shell.
       - API_BEARER_TOKEN
+      - MCP_BEARER_TOKEN
+      - MCP_READ_ONLY
+      - MCP_STDIO_SCOPE
       - RELEASE_COOLDOWN_DAYS
       - TRACKING_GITHUB_USER
       - SYNC_TICK_INTERVAL_MS

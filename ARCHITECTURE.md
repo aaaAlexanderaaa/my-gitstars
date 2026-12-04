@@ -48,22 +48,31 @@ Keep these four structural constraints next to the goals above and adjust them s
 ```mermaid
 flowchart LR
   Browser["Browser UI (Vite + React Static Build)"] -->|Session Cookie| Express["Express Server (backend/src/index.js)"]
-  AutoClient["Automation Clients (Inventory, Dashboards, n8n, Agents)"] -->|"Optional API_BEARER_TOKEN"| TrackAuth["Tracking Auth (timingSafeEqual)"]
+  AutoClient["Automation Clients (Inventory, Dashboards, n8n)"] -->|"Optional API_BEARER_TOKEN"| TrackAuth["Tracking Auth (timingSafeEqual)"]
+  AIAgent["AI Agents (Claude, Cursor, Codex, Antigravity)"] -->|"GET /llm.txt & /.well-known/mcp.json"| Discovery["Public AI Discovery (lib/llmGuide.js)"]
+  AIAgent -->|"MCP_BEARER_TOKEN / API_BEARER_TOKEN"| McpAuth["MCP Auth (mcpAuth.js)"]
+  McpAuth --> McpRoute["Streamable HTTP MCP (/mcp)"]
+  McpRoute --> StarService["Star Workbench Service (starWorkbenchService.js)"]
+  McpRoute --> TrackRoutes
   TrackAuth --> TrackRoutes["/api/tracking/* Routes"]
   Express --> MW["Middleware + Passport (config/middleware.js, passport.js)"]
   MW --> Routes["Route Guard (config/routes.js)"]
   Routes -->|"/api/health"| Health["DB Ping + Build Check"]
+  Routes -->|"/llm.txt, /llms.txt, /.well-known/mcp.json"| Discovery
   Routes -->|"/auth/*"| Auth["GitHub OAuth + Public User Whitelist"]
   Routes -->|"/api/* & /api/releases/*"| Domain["Stars, Tags, Notes & Releases Services"]
   Routes -->|"/api/tracking/*"| TrackAuth
-  Routes -->|"Unknown /api or /auth"| Api404["JSON 404"]
+  Routes -->|"/mcp"| McpAuth
+  Routes -->|"Unknown /api, /auth, /mcp"| Api404["JSON 404"]
   Routes -->|"Static UI Assets"| Static["frontend/build (404 / 503 Fallback)"]
   TrackRoutes --> Policy["Pure Semver & Cooldown Evaluator (lib/releasePolicy.js)"]
   Sched["In-Process Schedulers (schedulerService.js)"] --> Domain
   Sched -->|"6h Release Refresh"| TrackRoutes
   Domain --> DB[("PostgreSQL (Users, Repos, Releases, TrackedRepos, TrackedReleases, SyncStatuses, Sessions)")]
+  StarService --> DB
   TrackRoutes --> DB
   Domain --> GHClient["GitHub Wrapper (githubService.js + config/proxy.js)"]
+  StarService --> GHClient
   TrackRoutes --> GHClient
   GHClient -->|HTTPS / Optional Proxy| GitHub["GitHub REST API"]
 ```
@@ -82,6 +91,7 @@ flowchart LR
 | **Repo, Tag, Note & Export API** | `backend/src/routes/repos.js`, `backend/src/lib/tags.js` | `/api/repos*`, `/api/stats`, `/api/tags*`, `/api/export`, `/api/import` | [docs/api.md](docs/api.md#repositories) |
 | **Sync, Releases & Schedulers** | `backend/src/routes/sync.js`, `routes/releases.js`, `services/` | `/api/sync*`, `/api/releases/*`, `startSchedulers()` -> `stop()` handle | [docs/architecture.md](docs/architecture.md#star-sync) |
 | **Programmatic Tracking & Release Summary** | `middleware/trackingAuth.js`, `lib/releasePolicy.js`, `services/trackingService.js`, `services/trackingSummaryService.js`, `routes/tracking.js` | `POST /api/tracking/repos/sync`, `GET /api/tracking/releases/summary`, `/api/tracking/repos*`, pure semver/cooldown evaluator | [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md) |
+| **AI-Native MCP Server & Discovery** | `middleware/mcpAuth.js`, `services/starWorkbenchService.js`, `lib/llmGuide.js`, `mcp/*`, `routes/mcp.js`, `routes/aiDiscovery.js` | Streamable HTTP `POST /mcp`, local `stdio` entrypoint, public `/llm.txt`, `/llms.txt`, `/.well-known/mcp.json`, dual-tier token scoping | [ADR-002](docs/decisions/ADR-002-ai-native-mcp-and-llm-txt.md) |
 | **Persistence & Migrations** | `backend/src/models/index.js`, `backend/migrations/` | Sequelize models and reversible `sequelize-cli` migrations | [docs/architecture.md](docs/architecture.md#data-model) |
 | **Frontend Shell & Components** | `frontend/src/pages/`, `frontend/src/components/`, `frontend/src/hooks/`, `frontend/src/styles/` | Static MPA routes `/` and `/dashboard/`, shortest-column waterfall Masonry, URL-synced views, on-demand Radix dialogs | [docs/design/DESIGN.md](docs/design/DESIGN.md), [docs/frontend.md](docs/frontend.md#structure) |
 | **Frontend Logic & API Client** | `frontend/src/lib/` | Pure filter/expression/masonry/URL-state functions, `types.ts`, `api.ts` | [docs/frontend.md](docs/frontend.md#filtering) |
@@ -93,8 +103,8 @@ flowchart LR
 | Returning `User.accessToken` in any HTTP response or log | Exposes user GitHub credentials to browsers and automation clients | `publicUser` whitelist in `backend/src/routes/auth.js` |
 | Unscoped `Repo.findByPk(id)` reads without verifying `UserId` | Leaks or mutates another user's private notes and tags | Query scoping in routes and ownership check in `releaseService.js` |
 | Programmatic tracking mutating GitHub stars or triggering star unfollow sweeps | Pollutes user stars or risks deleting tracked software records on star sync | Separate `TrackedRepos` / `TrackedReleases` tables and `/api/tracking/*` routes ([ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md)) |
-| Machine Bearer token accessing non-tracking routes or comparing strings with `===` | Broadens blast radius and leaks timing information | Dedicated `trackingAuth` middleware with `crypto.timingSafeEqual` |
-| Unknown `/api/*` or `/auth/*` falling through to SPA HTML | Breaks JSON clients with `200 text/html` responses | API 404 guard before static handler in `config/routes.js` |
+| Machine Bearer token accessing non-tracking routes or comparing strings with `===` | Broadens blast radius and leaks timing information | Dedicated `trackingAuth` and `mcpAuth` middleware with `crypto.timingSafeEqual`; `API_BEARER_TOKEN` on `/mcp` is strictly downgraded to tracking-only tools ([ADR-002](docs/decisions/ADR-002-ai-native-mcp-and-llm-txt.md)) |
+| Unknown `/api/*`, `/auth/*`, or `/mcp/*` falling through to SPA HTML | Breaks JSON and MCP clients with `200 text/html` responses | API 404 guard before static handler in `config/routes.js` |
 | Schema changes via `sequelize.sync()` instead of migrations | Breaks production upgrades and rollback safety | Reversible `backend/migrations/` + CI rollback check |
 | Hard-coded colors or unsanitized `style` in README HTML | Breaks theme tokens and lets untrusted READMEs spoof UI | Semantic tokens in `frontend/src/styles/tokens.css`; `rehype-sanitize` in `MarkdownView.tsx` |
 | Complex filter or policy logic inside React component closures or Express route handlers | Makes behavior hard to test and verify deterministically | Pure tested modules in `frontend/src/lib/` and `backend/src/lib/` |
@@ -115,7 +125,7 @@ flowchart LR
 ## 5. Entrypoints & Verification Checks
 
 - **Working rules & legacy debt**: [AGENTS.md](AGENTS.md)
-- **Architectural decisions**: [docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md)
+- **Architectural decisions**: [ADR-001](docs/decisions/ADR-001-programmatic-release-tracking-and-cooldown.md), [ADR-002](docs/decisions/ADR-002-ai-native-mcp-and-llm-txt.md)
 - **Design system & UI preview**: [docs/design/DESIGN.md](docs/design/DESIGN.md), [docs/design/workbench.md](docs/design/workbench.md)
 - **Backend internals & data invariants**: [docs/architecture.md](docs/architecture.md)
 - **HTTP API contract**: [docs/api.md](docs/api.md)

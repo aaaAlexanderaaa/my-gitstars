@@ -12,6 +12,8 @@ session cookie (`gitstars.sid`) and responses are JSON.
 - [Notes](#notes)
 - [GitHub passthrough](#github-passthrough)
 - [Releases](#releases)
+- [Programmatic release tracking](#programmatic-release-tracking)
+- [AI-native discovery and MCP](#ai-native-discovery-and-mcp)
 - [Export and import](#export-and-import)
 - [Objects](#objects)
 
@@ -415,6 +417,67 @@ Workbench management routes for viewing tracked repositories with upstream GitHu
 metadata, adding/editing/removing single tracked repositories, reading full cached
 release changelogs (with optional `?refresh=true`), and triggering an on-demand batch
 refresh (reusing the stored OAuth `User.accessToken`).
+
+## AI-native discovery and MCP
+
+See [ADR-002](decisions/ADR-002-ai-native-mcp-and-llm-txt.md) for the full design rationale.
+
+### `GET /llm.txt` and `GET /llms.txt`
+
+Public, unauthenticated agent usage guide rendered dynamically from `APP_URL` and the live
+MCP catalog. Returns `200 text/plain; charset=utf-8` (or `text/markdown; charset=utf-8`
+when the client sends `Accept: text/markdown` without `text/html`). Contains zero secrets
+and zero user repository data.
+
+`/` and `/api/health` advertise both discovery paths via an HTTP `Link` header:
+
+```http
+Link: </llm.txt>; rel="describedby"; type="text/plain", </.well-known/mcp.json>; rel="service-desc"; type="application/json"
+```
+
+### `GET /.well-known/mcp.json`
+
+Public machine-readable JSON manifest describing the `/mcp` Streamable HTTP endpoint,
+authentication scopes (`MCP_BEARER_TOKEN` for `full`, `API_BEARER_TOKEN` for `tracking`),
+read-only posture, default cooldown window, and available MCP tools, resources, and prompts.
+
+### `POST /mcp`
+
+Stateless Streamable HTTP Model Context Protocol (MCP) endpoint returning JSON-RPC 2.0
+responses (`Content-Type: application/json`; callers must send
+`Content-Type: application/json` and `Accept: application/json, text/event-stream`).
+`GET /mcp` and `DELETE /mcp` return `405 Method Not Allowed` with `Allow: POST`.
+
+**Authentication & scope isolation (fail-closed by default):**
+
+| Credential | Scope | Visible MCP Capabilities |
+| --- | --- | --- |
+| `Authorization: Bearer <MCP_BEARER_TOKEN>` | `full` | Personal Stars workbench (search, details, stats, tags, notes, README, releases, star sync) + Programmatic Release Tracking |
+| `Authorization: Bearer <API_BEARER_TOKEN>` | `tracking` | Programmatic Release Tracking only (`TrackedRepos`, v1 cooldown summary, changelogs, upsert/refresh) — personal stars are never registered or accessible |
+| Browser session cookie (`gitstars.sid`) | `full` | Full workbench scoped to the signed-in user |
+
+Unauthenticated requests return `401 Unauthorized` with `WWW-Authenticate: Bearer realm="my-gitstars-mcp"`.
+
+**Write policy:** Non-destructive writes are enabled by default and destructive deletes
+(`DELETE /api/repos/unfollowed`, `mode: "replace"` tracking wipes, global tag deletes,
+`DELETE /api/tracking/repos/:id`) are never exposed via MCP. Setting `MCP_READ_ONLY=true`
+removes all write tools from `/mcp` and `npm run mcp:stdio`.
+
+**Registered tools:**
+
+- **Tracking (`tracking` & `full`)**: `get_release_summary`, `list_tracked_repos`,
+  `get_tracked_repo_releases`, plus safe-write tools `upsert_tracked_repos`,
+  `update_tracked_repo`, `refresh_tracked_releases`.
+- **Stars workbench (`full` only)**: `search_starred_repos`, `get_starred_repo`,
+  `get_star_stats`, `list_star_tags`, `get_starred_repo_releases`,
+  `get_starred_release_evaluations`, `get_repo_readme`, plus safe-write tools
+  `update_star_tags`, `update_star_notes`, `set_star_version`, `trigger_star_sync`.
+
+**Resources:** `gitstars://guide`, `gitstars://tracking/summary`, plus (`full` only)
+`gitstars://stars/stats` and `gitstars://stars/tags`.
+
+**Prompts:** `review_safe_upgrades`, `emergency_cve_check`, plus (`full` only)
+`triage_starred_repos`.
 
 ## Export and import
 
